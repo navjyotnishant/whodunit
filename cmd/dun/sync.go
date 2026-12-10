@@ -392,10 +392,13 @@ func describePayload(w io.Writer, p sidecar.Payload) {
 	fmt.Fprintf(w, "repository:   %s\n", p.Repo.RepoID[:min(12, len(p.Repo.RepoID))])
 	fmt.Fprintf(w, "contributor:  %s\n", contributor)
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "  %-14s %d\n", "commits", len(p.Commits))
 	fmt.Fprintf(w, "  %-14s %d\n", "agent events", len(p.Events))
 	fmt.Fprintf(w, "  %-14s %d\n", "sessions", len(p.Sessions))
 	fmt.Fprintf(w, "  %-14s %d\n", "line hashes", len(p.Lines))
+	// Commits sit apart and say what they are: the latest N of the whole
+	// history, by anyone, re-sent every sync. Listed first under "scope:
+	// changes since …" they read as N new commits of the user's own (WHO-264).
+	fmt.Fprintf(w, "  %-14s %d of this repository's history, re-sent each sync\n", "commits", len(p.Commits))
 	if len(p.CommitLines) > 0 {
 		// Listed apart from the counts above because it carries a file path
 		// per row, which nothing else in a default sync does per line.
