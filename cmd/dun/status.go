@@ -302,8 +302,16 @@ func printSyncStatus(w io.Writer, dir string) {
 		scope = "changes since the last sync"
 	}
 	fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "sync sends")),
-		c.S(termcolor.Muted, fmt.Sprintf("%d commit(s), %d event(s), %d session(s), %d line hash(es) — %s",
-			len(payload.Commits), len(payload.Events), len(payload.Sessions), len(payload.Lines), scope)))
+		c.S(termcolor.Muted, fmt.Sprintf("%d event(s), %d session(s), %d line hash(es) — %s",
+			len(payload.Events), len(payload.Sessions), len(payload.Lines), scope)))
+	// Commits on their own line, because they follow a different rule: the
+	// latest N of the whole history, by anyone, re-sent on every sync so the
+	// lake has the denominator. Folded into the line above, "500 commit(s) —
+	// changes since the last sync" read as 500 new commits of the user's own,
+	// on a repository where they had made one (WHO-264).
+	fmt.Fprintf(w, "  %-13s %s\n", "",
+		c.S(termcolor.Muted, fmt.Sprintf("plus the latest %d commit(s) of this repository's history, re-sent each sync",
+			len(payload.Commits))))
 }
 
 // lastSyncedAll asks the target when each repository last published.

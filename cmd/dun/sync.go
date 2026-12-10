@@ -38,9 +38,12 @@ func newSyncCmd() *cobra.Command {
 			"What leaves this machine: commit metadata and trailers, the files an\n" +
 			"agent touched and when, and hashes of lines it produced. Not the\n" +
 			"lines themselves, not prompts, not file contents.\n\n" +
-			"Each sync sends only what changed since the last successful sync\n" +
-			"to the same database. --full sends everything again, for a lake\n" +
-			"that was restored or lost data.\n\n" +
+			"Each sync sends only the events, sessions and line hashes changed\n" +
+			"since the last successful sync to the same database. --full sends\n" +
+			"everything again, for a lake that was restored or lost data.\n\n" +
+			"Commits follow a different rule: the latest --limit commits of the\n" +
+			"repository's history, by anyone, are re-sent every time, so the\n" +
+			"lake knows the total that AI-assisted commits are a share of.\n\n" +
 			"Use --dry-run first to see exactly what would be sent.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runSync(cmd, dsn, limit, dryRun, full, repoFlag)
@@ -171,8 +174,8 @@ func runSync(cmd *cobra.Command, dsn string, limit int, dryRun, full bool, repoF
 		return err
 	}
 
-	fmt.Fprintf(w, "\nsent %d commit(s), %d event(s), %d session(s), %d line hash(es)\n",
-		counts.Commits, counts.Events, counts.Sessions, counts.Lines)
+	fmt.Fprintf(w, "\nsent %d event(s), %d session(s), %d line hash(es), and refreshed %d commit(s) of repository history\n",
+		counts.Events, counts.Sessions, counts.Lines, counts.Commits)
 	if counts.CommitLines > 0 {
 		fmt.Fprintf(w, "sent %d commit line(s)\n", counts.CommitLines)
 	}

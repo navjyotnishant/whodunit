@@ -72,7 +72,7 @@ func ageMark(t *testing.T, dataDir, repoID, to string) {
 	}
 }
 
-var sentEvents = regexp.MustCompile(`sent \d+ commit\(s\), (\d+) event\(s\)`)
+var sentEvents = regexp.MustCompile(`sent (\d+) event\(s\)`)
 
 func syncEvents(t *testing.T, to string, extra ...string) int {
 	t.Helper()
