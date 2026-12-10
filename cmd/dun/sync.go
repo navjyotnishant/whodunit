@@ -381,6 +381,29 @@ func buildPayload(limit int, since time.Time) (sidecar.Payload, error) {
 	return p, nil
 }
 
+// zeroLinesNote explains agent events that carry no line hashes, which
+// otherwise reads as whodunit having missed the agent's work (WHO-222).
+//
+// Two causes, told apart by whether any event recorded added lines: none
+// did, so the agent ran commands, read files, or edited through a shell
+// command (which no transcript records line by line); or some did, and
+// their hashes were already sent, since a hash goes out once.
+func zeroLinesNote(events []sidecar.EventRow, lines int) []string {
+	if lines > 0 || len(events) == 0 {
+		return nil
+	}
+	for _, e := range events {
+		if e.LinesAdded > 0 {
+			return []string{"(the lines from these edits were sent in an earlier sync)"}
+		}
+	}
+	return []string{
+		"(none of these events wrote lines whodunit can read: the agent ran",
+		"commands or read files, or edited through a shell command such as",
+		"PowerShell Set-Content or sed, which is not recorded line by line)",
+	}
+}
+
 // describePayload states what is about to leave the machine, in the terms
 // someone would want before agreeing to it.
 func describePayload(w io.Writer, p sidecar.Payload) {
@@ -395,6 +418,9 @@ func describePayload(w io.Writer, p sidecar.Payload) {
 	fmt.Fprintf(w, "  %-14s %d\n", "agent events", len(p.Events))
 	fmt.Fprintf(w, "  %-14s %d\n", "sessions", len(p.Sessions))
 	fmt.Fprintf(w, "  %-14s %d\n", "line hashes", len(p.Lines))
+	for _, line := range zeroLinesNote(p.Events, len(p.Lines)) {
+		fmt.Fprintf(w, "  %-14s %s\n", "", line)
+	}
 	// Commits sit apart and say what they are: the latest N of the whole
 	// history, by anyone, re-sent every sync. Listed first under "scope:
 	// changes since …" they read as N new commits of the user's own (WHO-264).

@@ -304,6 +304,9 @@ func printSyncStatus(w io.Writer, dir string) {
 	fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "sync sends")),
 		c.S(termcolor.Muted, fmt.Sprintf("%d event(s), %d session(s), %d line hash(es) — %s",
 			len(payload.Events), len(payload.Sessions), len(payload.Lines), scope)))
+	for _, line := range zeroLinesNote(payload.Events, len(payload.Lines)) {
+		fmt.Fprintf(w, "  %-13s %s\n", "", c.S(termcolor.Muted, line))
+	}
 	// Commits on their own line, because they follow a different rule: the
 	// latest N of the whole history, by anyone, re-sent on every sync so the
 	// lake has the denominator. Folded into the line above, "500 commit(s) —

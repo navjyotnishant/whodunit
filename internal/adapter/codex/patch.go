@@ -127,19 +127,22 @@ func classify(output string) Outcome {
 	return OutcomeFailed
 }
 
-// collectOutcomes maps call_id to what happened, in one pass over the file.
+// collectOutputs maps call_id to its output text, in one pass over the file.
+// The caller classifies it: an apply_patch result and an exec script's
+// result say "it worked" in different words (WHO-222).
 //
-// Codex writes the output either as a plain string or as a JSON object with
-// its own "output" key, depending on version, so both are accepted rather
-// than assuming the shape this machine happens to produce.
-func collectOutcomes(path string) (map[string]Outcome, error) {
+// Codex writes the output as a plain string, a JSON object with its own
+// "output" key, or (code mode) an array of text items, depending on
+// version, so all three are accepted rather than assuming the shape this
+// machine happens to produce.
+func collectOutputs(path string) (map[string]string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 
-	out := map[string]Outcome{}
+	out := map[string]string{}
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
 
@@ -158,12 +161,32 @@ func collectOutcomes(path string) (map[string]Outcome, error) {
 		if o.Type != "custom_tool_call_output" || o.CallID == "" {
 			continue
 		}
-		out[o.CallID] = classify(unwrapOutput(o.Output))
+		out[o.CallID] = unwrapOutput(outputText(o.Output))
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// outputText flattens a tool output: a JSON string as is, or the text
+// items of a code-mode array joined in order.
+func outputText(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var items []struct {
+		Text string `json:"text"`
+	}
+	if json.Unmarshal(raw, &items) != nil {
+		return ""
+	}
+	parts := make([]string, 0, len(items))
+	for _, it := range items {
+		parts = append(parts, it.Text)
+	}
+	return strings.Join(parts, "\n")
 }
 
 // unwrapOutput returns the human-readable text of a tool output, whether
