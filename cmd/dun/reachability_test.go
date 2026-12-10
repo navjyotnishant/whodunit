@@ -74,6 +74,38 @@ func TestReachabilityFollowsTheHomebrewSymlink(t *testing.T) {
 	}
 }
 
+// Scoop puts a shim on PATH that launches the app binary through a .shim
+// file, not a symlink. The pair LookPath and os.Executable return must
+// still compare equal, or every Scoop user is warned on `dun init` (WHO-264).
+func TestReachabilityFollowsTheScoopShim(t *testing.T) {
+	dir := t.TempDir()
+
+	app := filepath.Join(dir, "apps", "dun", "current")
+	shims := filepath.Join(dir, "shims")
+	for _, d := range []string{app, shims} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := filepath.Join(app, "dun.exe")
+	writeExecutable(t, target)
+	shim := filepath.Join(shims, "dun.exe")
+	writeExecutable(t, shim)
+	shimFile := "path = \"" + target + "\"\r\n"
+	if err := os.WriteFile(filepath.Join(shims, "dun.shim"), []byte(shimFile), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stubLookDun(t, shim, nil)
+
+	var out bytes.Buffer
+	reportReachability(&out, target)
+
+	if out.Len() != 0 {
+		t.Errorf("warned about a normal Scoop install:\n%s", out.String())
+	}
+}
+
 // The failure this exists for: unzip the archive, run init from Downloads,
 // tidy up Downloads later. Every commit after that is stamped undetermined,
 // silently, and that reads as "no AI was used" (NAV-21).

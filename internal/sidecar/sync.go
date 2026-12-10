@@ -23,6 +23,10 @@ type Store struct {
 	mysql bool
 }
 
+// dialTimeout is how long connecting to a MySQL target may take before
+// it counts as unreachable.
+const dialTimeout = 5 * time.Second
+
 // Open connects to an aggregation store from a URL.
 //
 // Supported:
@@ -43,9 +47,14 @@ func Open(dsn string) (*Store, error) {
 		// The Go MySQL driver wants its own DSN shape rather than a URL.
 		// parseTime is required: without it, timestamps come back as
 		// []byte and every date comparison silently misbehaves.
+		//
+		// timeout bounds the TCP dial only. Without it an unreachable lake
+		// (off VPN, firewalled) waits out the OS connect timeout — 21s on
+		// Windows, over a minute elsewhere — inside `git push` (WHO-264).
+		// Queries on an established connection are not cut short by it.
 		pass, _ := u.User.Password()
-		driverDSN := fmt.Sprintf("%s:%s@tcp(%s)%s?parseTime=true&loc=UTC",
-			u.User.Username(), pass, u.Host, u.Path)
+		driverDSN := fmt.Sprintf("%s:%s@tcp(%s)%s?parseTime=true&loc=UTC&timeout=%s",
+			u.User.Username(), pass, u.Host, u.Path, dialTimeout)
 		db, err := sql.Open("mysql", driverDSN)
 		if err != nil {
 			return nil, err

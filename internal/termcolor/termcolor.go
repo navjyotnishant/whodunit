@@ -124,7 +124,12 @@ func shouldColor(w io.Writer) bool {
 	if !ok {
 		return false // a buffer or a file: not a terminal
 	}
-	return isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
+	// mintty (Git Bash, Cygwin) renders escapes itself; a native console
+	// may need asking first, and says no on consoles that cannot.
+	if isatty.IsCygwinTerminal(f.Fd()) {
+		return true
+	}
+	return isatty.IsTerminal(f.Fd()) && enableVT(f.Fd())
 }
 
 // MethodStyle maps an attribution method to its color. Unknown methods get

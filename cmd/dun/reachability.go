@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -100,8 +101,43 @@ func sameBinary(a, b string) bool {
 
 func resolveBinary(p string) string {
 	p = filepath.Clean(p)
+	if target, ok := scoopShimTarget(p); ok {
+		p = target
+	}
 	if r, err := filepath.EvalSymlinks(p); err == nil {
 		return r
 	}
 	return p
+}
+
+// scoopShimTarget returns the executable a Scoop shim launches.
+//
+// Scoop puts scoop\shims on PATH, not the app directory. Each shim is a
+// small copy of shim.exe that reads <name>.shim beside it and runs the path
+// on its `path = "..."` line. So LookPath returns the shim while
+// os.Executable returns scoop\apps\dun\current\dun.exe — the same program,
+// which is the Homebrew symlink case again in a shape EvalSymlinks cannot
+// see. Unresolved, every Scoop user was told on `dun init` that the hooks
+// would run a different dun (WHO-264).
+//
+// Checked on every platform: a .shim file sitting beside a binary is
+// Scoop's and nothing else's, and keeping the check unconditional lets the
+// test run off Windows.
+func scoopShimTarget(exe string) (string, bool) {
+	data, err := os.ReadFile(strings.TrimSuffix(exe, filepath.Ext(exe)) + ".shim")
+	if err != nil {
+		return "", false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		key, val, ok := strings.Cut(line, "=")
+		if !ok || strings.TrimSpace(key) != "path" {
+			continue
+		}
+		val = strings.Trim(strings.TrimSpace(val), `"`)
+		if val == "" {
+			return "", false
+		}
+		return filepath.Clean(val), true
+	}
+	return "", false
 }

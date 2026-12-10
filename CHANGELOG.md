@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Color no longer shows up as `←[38;5;244m` in the classic Windows console.** Windows PowerShell 5.1 opens in a console that prints ANSI escapes as text unless asked to interpret them, and `dun` never asked. It now turns that mode on, and prints plain text on a console where it cannot. Windows Terminal and VS Code were not affected.
+- **Labels in `dun status`, `dun init` and `dun config` line up when color is on.** Padding was applied after coloring, so the invisible escape codes counted toward the column width and the column collapsed whenever color was on.
+- **`git push` no longer stalls when the lake is unreachable.** The push-time sync waited out the operating system's connect timeout (about 21 s on Windows, over a minute on macOS) when the lake was off VPN or firewalled. Connecting to a MySQL lake now gives up after 5 seconds, warns, and lets the push through.
+- **`dun init` no longer warns Scoop users that the hooks will run a different `dun`.** Scoop puts a shim on `PATH` that launches `scoop\apps\dun\current\dun.exe`, and `dun` did not follow the shim, so the two looked like different binaries. It now reads the shim's target. The warning was a false alarm; the hooks were running the right binary.
+
 ## [0.9.0] - 2026-11-23
 
 ### Changed
