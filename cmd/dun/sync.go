@@ -38,9 +38,12 @@ func newSyncCmd() *cobra.Command {
 			"What leaves this machine: commit metadata and trailers, the files an\n" +
 			"agent touched and when, and hashes of lines it produced. Not the\n" +
 			"lines themselves, not prompts, not file contents.\n\n" +
-			"Each sync sends only what changed since the last successful sync\n" +
-			"to the same database. --full sends everything again, for a lake\n" +
-			"that was restored or lost data.\n\n" +
+			"Each sync sends only the events, sessions and line hashes changed\n" +
+			"since the last successful sync to the same database. --full sends\n" +
+			"everything again, for a lake that was restored or lost data.\n\n" +
+			"Commits follow a different rule: the latest --limit commits of the\n" +
+			"repository's history, by anyone, are re-sent every time, so the\n" +
+			"lake knows the total that AI-assisted commits are a share of.\n\n" +
 			"Use --dry-run first to see exactly what would be sent.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runSync(cmd, dsn, limit, dryRun, full, repoFlag)
@@ -171,8 +174,8 @@ func runSync(cmd *cobra.Command, dsn string, limit int, dryRun, full bool, repoF
 		return err
 	}
 
-	fmt.Fprintf(w, "\nsent %d commit(s), %d event(s), %d session(s), %d line hash(es)\n",
-		counts.Commits, counts.Events, counts.Sessions, counts.Lines)
+	fmt.Fprintf(w, "\nsent %d event(s), %d session(s), %d line hash(es), and refreshed %d commit(s) of repository history\n",
+		counts.Events, counts.Sessions, counts.Lines, counts.Commits)
 	if counts.CommitLines > 0 {
 		fmt.Fprintf(w, "sent %d commit line(s)\n", counts.CommitLines)
 	}
@@ -378,6 +381,29 @@ func buildPayload(limit int, since time.Time) (sidecar.Payload, error) {
 	return p, nil
 }
 
+// zeroLinesNote explains agent events that carry no line hashes, which
+// otherwise reads as whodunit having missed the agent's work (WHO-222).
+//
+// Two causes, told apart by whether any event recorded added lines: none
+// did, so the agent ran commands, read files, or edited through a shell
+// command (which no transcript records line by line); or some did, and
+// their hashes were already sent, since a hash goes out once.
+func zeroLinesNote(events []sidecar.EventRow, lines int) []string {
+	if lines > 0 || len(events) == 0 {
+		return nil
+	}
+	for _, e := range events {
+		if e.LinesAdded > 0 {
+			return []string{"(the lines from these edits were sent in an earlier sync)"}
+		}
+	}
+	return []string{
+		"(none of these events wrote lines whodunit can read: the agent ran",
+		"commands or read files, or edited through a shell command such as",
+		"PowerShell Set-Content or sed, which is not recorded line by line)",
+	}
+}
+
 // describePayload states what is about to leave the machine, in the terms
 // someone would want before agreeing to it.
 func describePayload(w io.Writer, p sidecar.Payload) {
@@ -389,10 +415,16 @@ func describePayload(w io.Writer, p sidecar.Payload) {
 	fmt.Fprintf(w, "repository:   %s\n", p.Repo.RepoID[:min(12, len(p.Repo.RepoID))])
 	fmt.Fprintf(w, "contributor:  %s\n", contributor)
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "  %-14s %d\n", "commits", len(p.Commits))
 	fmt.Fprintf(w, "  %-14s %d\n", "agent events", len(p.Events))
 	fmt.Fprintf(w, "  %-14s %d\n", "sessions", len(p.Sessions))
 	fmt.Fprintf(w, "  %-14s %d\n", "line hashes", len(p.Lines))
+	for _, line := range zeroLinesNote(p.Events, len(p.Lines)) {
+		fmt.Fprintf(w, "  %-14s %s\n", "", line)
+	}
+	// Commits sit apart and say what they are: the latest N of the whole
+	// history, by anyone, re-sent every sync. Listed first under "scope:
+	// changes since …" they read as N new commits of the user's own (WHO-264).
+	fmt.Fprintf(w, "  %-14s %d of this repository's history, re-sent each sync\n", "commits", len(p.Commits))
 	if len(p.CommitLines) > 0 {
 		// Listed apart from the counts above because it carries a file path
 		// per row, which nothing else in a default sync does per line.

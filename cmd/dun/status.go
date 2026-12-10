@@ -230,9 +230,9 @@ func printSyncStatus(w io.Writer, dir string) {
 		when = "manually, with dun sync"
 	}
 
-	fmt.Fprintf(w, "  %-13s %s\n",
-		c.S(termcolor.Muted, "target"), cfg.Sync.Redacted())
-	fmt.Fprintf(w, "  %-13s %s\n", c.S(termcolor.Muted, "publishes"), when)
+	fmt.Fprintf(w, "  %s %s\n",
+		c.S(termcolor.Muted, fmt.Sprintf("%-13s", "target")), cfg.Sync.Redacted())
+	fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "publishes")), when)
 
 	// The target's own timestamp, from the single-row lookup that also
 	// answers "last synced" — one query, and no counting of remote rows.
@@ -258,26 +258,26 @@ func printSyncStatus(w io.Writer, dir string) {
 
 	switch {
 	case synced == nil:
-		fmt.Fprintf(w, "  %-13s %s\n", c.S(termcolor.Muted, "not synced"),
+		fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "not synced")),
 			c.S(termcolor.Muted, "unknown — the target could not be reached"))
 	case derr != nil:
-		fmt.Fprintf(w, "  %-13s %s\n", c.S(termcolor.Muted, "not synced"),
+		fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "not synced")),
 			c.S(termcolor.Muted, "unknown — the journal could not be read"))
 	case !published:
-		fmt.Fprintf(w, "  %-13s %s\n", c.S(termcolor.Muted, "not synced"),
+		fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "not synced")),
 			c.S(termcolor.Warn, fmt.Sprintf("%d event(s), %d session(s) — "+
 				"this repository has never published", backlog, backlogSessions)))
 	case backlog > 0:
-		fmt.Fprintf(w, "  %-13s %s\n", c.S(termcolor.Muted, "not synced"),
+		fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "not synced")),
 			c.S(termcolor.Warn, fmt.Sprintf("%d event(s), %d session(s) — recorded since %s",
 				backlog, backlogSessions, humanAge(last))))
 	default:
-		fmt.Fprintf(w, "  %-13s %s\n", c.S(termcolor.Muted, "not synced"),
+		fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "not synced")),
 			c.S(termcolor.Good, "nothing — the target is current"))
 	}
 
 	if published {
-		fmt.Fprintf(w, "  %-13s %s\n", c.S(termcolor.Muted, "last synced"),
+		fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "last synced")),
 			fmt.Sprintf("%s (%s)", humanAge(last), last.Format("2006-01-02 15:04")))
 	}
 
@@ -301,9 +301,20 @@ func printSyncStatus(w io.Writer, dir string) {
 	if !since.IsZero() {
 		scope = "changes since the last sync"
 	}
-	fmt.Fprintf(w, "  %-13s %s\n", c.S(termcolor.Muted, "sync sends"),
-		c.S(termcolor.Muted, fmt.Sprintf("%d commit(s), %d event(s), %d session(s), %d line hash(es) — %s",
-			len(payload.Commits), len(payload.Events), len(payload.Sessions), len(payload.Lines), scope)))
+	fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Muted, fmt.Sprintf("%-13s", "sync sends")),
+		c.S(termcolor.Muted, fmt.Sprintf("%d event(s), %d session(s), %d line hash(es) — %s",
+			len(payload.Events), len(payload.Sessions), len(payload.Lines), scope)))
+	for _, line := range zeroLinesNote(payload.Events, len(payload.Lines)) {
+		fmt.Fprintf(w, "  %-13s %s\n", "", c.S(termcolor.Muted, line))
+	}
+	// Commits on their own line, because they follow a different rule: the
+	// latest N of the whole history, by anyone, re-sent on every sync so the
+	// lake has the denominator. Folded into the line above, "500 commit(s) —
+	// changes since the last sync" read as 500 new commits of the user's own,
+	// on a repository where they had made one (WHO-264).
+	fmt.Fprintf(w, "  %-13s %s\n", "",
+		c.S(termcolor.Muted, fmt.Sprintf("plus the latest %d commit(s) of this repository's history, re-sent each sync",
+			len(payload.Commits))))
 }
 
 // lastSyncedAll asks the target when each repository last published.

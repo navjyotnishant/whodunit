@@ -187,16 +187,16 @@ func runConfigList(w io.Writer) error {
 		if explicit[s.Key] {
 			origin = ""
 		}
-		fmt.Fprintf(w, "  %-16s %-12s %s\n",
-			c.S(termcolor.Bold, s.Key), s.Get(cfg), origin)
+		fmt.Fprintf(w, "  %s %-12s %s\n",
+			c.S(termcolor.Bold, fmt.Sprintf("%-16s", s.Key)), s.Get(cfg), origin)
 		fmt.Fprintf(w, "  %-16s %s\n", "", c.S(termcolor.Muted, s.Help))
 	}
 
 	fmt.Fprintln(w)
 	if cfg.Sync.Configured() {
-		fmt.Fprintf(w, "  %-16s %s\n", c.S(termcolor.Bold, "sync"), cfg.Sync.Redacted())
+		fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Bold, fmt.Sprintf("%-16s", "sync")), cfg.Sync.Redacted())
 	} else {
-		fmt.Fprintf(w, "  %-16s %s\n", c.S(termcolor.Bold, "sync"),
+		fmt.Fprintf(w, "  %s %s\n", c.S(termcolor.Bold, fmt.Sprintf("%-16s", "sync")),
 			c.S(termcolor.Muted, "not configured — dun config datalake"))
 	}
 
@@ -204,12 +204,12 @@ func runConfigList(w io.Writer) error {
 		fmt.Fprintln(w)
 		for name, a := range cfg.Agents {
 			if a.Path != "" {
-				fmt.Fprintf(w, "  %-16s %s\n",
-					c.S(termcolor.Bold, "agent."+name+".path"), a.Path)
+				fmt.Fprintf(w, "  %s %s\n",
+					c.S(termcolor.Bold, fmt.Sprintf("%-16s", "agent."+name+".path")), a.Path)
 			}
 			if a.Enabled != nil {
-				fmt.Fprintf(w, "  %-16s %s\n",
-					c.S(termcolor.Bold, "agent."+name+".enabled"), onOff(*a.Enabled))
+				fmt.Fprintf(w, "  %s %s\n",
+					c.S(termcolor.Bold, fmt.Sprintf("%-16s", "agent."+name+".enabled")), onOff(*a.Enabled))
 			}
 		}
 	}

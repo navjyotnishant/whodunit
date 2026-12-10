@@ -107,9 +107,9 @@ func syncNow(sync *config.SyncConfig, w io.Writer) error {
 	recordSync(repoID, dsn, start, hookPrePush)
 
 	c := termcolor.New(w)
-	fmt.Fprintf(w, "%s %d commit(s), %d event(s), %d session(s)\n",
+	fmt.Fprintf(w, "%s %d event(s), %d session(s), and refreshed %d commit(s) of repository history\n",
 		c.S(termcolor.Muted, "whodunit: synced"),
-		counts.Commits, counts.Events, counts.Sessions)
+		counts.Events, counts.Sessions, counts.Commits)
 
 	logHook(hookPrePush, hooklog.LevelInfo, "sync",
 		fmt.Sprintf("published %d commit(s), %d event(s), %d session(s)",

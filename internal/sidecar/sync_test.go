@@ -567,3 +567,29 @@ func TestTeamsReplaceOnPublishAndSurviveAMachineWithNoMap(t *testing.T) {
 		t.Fatalf("a payload with no map must leave the table alone, got %v", got)
 	}
 }
+
+// An unreachable MySQL target must fail within the dial timeout, not the
+// OS connect timeout. Without it `git push` stalled for 21s on Windows and
+// over a minute on macOS whenever the lake was off-VPN (WHO-264).
+//
+// 10.255.255.1 is a private address nothing answers on: SYNs go unanswered,
+// which is the slow case. A network that rejects it outright only makes the
+// test faster.
+func TestOpenUnreachableMySQLFailsWithinDialTimeout(t *testing.T) {
+	if testing.Short() {
+		t.Skip("waits up to the dial timeout")
+	}
+	db, err := Open("mysql://u@10.255.255.1:3306/lake")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer db.Close()
+
+	start := time.Now()
+	if err := db.Ping(); err == nil {
+		t.Skip("10.255.255.1:3306 answered on this network; nothing to measure")
+	}
+	if took := time.Since(start); took > dialTimeout+5*time.Second {
+		t.Errorf("Ping took %s; want under %s", took.Round(time.Second), dialTimeout+5*time.Second)
+	}
+}

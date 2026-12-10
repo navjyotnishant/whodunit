@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-10
+
+### Fixed
+
+- **Codex edits are counted again in Codex's code mode.** Recent Codex builds (seen in 0.176) wrap every tool call in one JavaScript `exec` call, so an `apply_patch` edit arrived inside it and whodunit recorded no lines for it: `dun sync` showed agent events but `line hashes 0`. whodunit now reads the patch passed to `tools.apply_patch` inside `exec` and nothing else from the script. Edits Codex makes with shell commands (for example PowerShell `Set-Content`) still can't be attributed line by line, as before. When a sync has agent events but no line hashes, `dun sync` and `dun status` now say why, instead of leaving a bare `line hashes 0`. (WHO-222)
+- **Color no longer shows up as `←[38;5;244m` in the classic Windows console.** Windows PowerShell 5.1 opens in a console that prints ANSI escapes as text unless asked to interpret them, and `dun` never asked. It now turns that mode on, and prints plain text on a console where it cannot. Windows Terminal and VS Code were not affected.
+- **Labels in `dun status`, `dun init` and `dun config` line up when color is on.** Padding was applied after coloring, so the invisible escape codes counted toward the column width and the column collapsed whenever color was on.
+- **`git push` no longer stalls when the lake is unreachable.** The push-time sync waited out the operating system's connect timeout (about 21 s on Windows, over a minute on macOS) when the lake was off VPN or firewalled. Connecting to a MySQL lake now gives up after 5 seconds, warns, and lets the push through.
+- **`dun init` no longer warns Scoop users that the hooks will run a different `dun`.** Scoop puts a shim on `PATH` that launches `scoop\apps\dun\current\dun.exe`, and `dun` did not follow the shim, so the two looked like different binaries. It now reads the shim's target. The warning was a false alarm; the hooks were running the right binary.
+- **`dun status`, `dun sync` and the push hook no longer suggest a user made 500 commits.** Every sync re-sends the latest 500 commits of the repository's whole history, by anyone, so the lake knows the total that AI-assisted commits are a share of. The count was printed first and labelled "changes since the last sync", which read as 500 new commits from someone who had made one. Commits now have their own line in `dun status` ("plus the latest 500 commit(s) of this repository's history, re-sent each sync"), the `dun sync` summary lists them last as "500 of this repository's history, re-sent each sync", and the sync messages say they were refreshed. What is sent is unchanged.
+
 ## [0.9.0] - 2026-11-23
 
 ### Changed
@@ -301,7 +312,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
-[Unreleased]: https://github.com/navjyotnishant/whodunit/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/navjyotnishant/whodunit/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/navjyotnishant/whodunit/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/navjyotnishant/whodunit/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/navjyotnishant/whodunit/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/navjyotnishant/whodunit/compare/v0.7.0...v0.8.0

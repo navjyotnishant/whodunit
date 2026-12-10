@@ -143,13 +143,14 @@ func mcpServerOf(namespace, name string) string {
 	return qualified
 }
 
-// toolOutput is what happened to a call. The output field is either a plain
-// string or a JSON object with its own "output" key, depending on Codex
-// version, so it is decoded permissively.
+// toolOutput is what happened to a call. The output field is a plain
+// string, a string holding a JSON object with its own "output" key, or an
+// array of text items, depending on Codex version, so it is kept raw and
+// decoded by outputText.
 type toolOutput struct {
-	Type   string `json:"type"`
-	CallID string `json:"call_id"`
-	Output string `json:"output"`
+	Type   string          `json:"type"`
+	CallID string          `json:"call_id"`
+	Output json.RawMessage `json:"output"`
 }
 
 // SessionFiles returns every rollout transcript recorded for the repository
@@ -324,7 +325,7 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 	}
 
 	meta, _ := readMeta(path)
-	outcomes, err := collectOutcomes(path)
+	outputs, err := collectOutputs(path)
 	if err != nil {
 		return nil, err
 	}
@@ -370,6 +371,15 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 		if err := json.Unmarshal(r.Payload, &c); err != nil {
 			continue
 		}
+		// Which patches this call carries, and how to read its result. A
+		// code-mode exec still gets its name-only tool_call entry below,
+		// plus one edit entry per apply_patch nested in it (WHO-222).
+		var patches []string
+		classifyOut := classify
+		if c.Type == "custom_tool_call" && c.Name == "exec" {
+			patches = nestedApplyPatches(c.Input)
+			classifyOut = execOutcome
+		}
 		if c.Type != "custom_tool_call" || c.Name != "apply_patch" {
 			// Every other call is recorded by name alone: exec_command,
 			// tool_search_call, request_plugin_install, and whatever Codex
@@ -392,18 +402,22 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 					MCPServer:    mcpServerOf(c.Namespace, name),
 				})
 			}
-			continue
+			if len(patches) == 0 {
+				continue
+			}
+		} else {
+			patches = []string{c.Input}
 		}
 
-		outcome, ok := outcomes[c.CallID]
-		if !ok {
-			// No result recorded: the session may still be running, or the
-			// transcript truncated. Unknown rather than assumed accepted,
-			// which would flatter the acceptance rate.
-			outcome = OutcomeUnknown
+		outcome := OutcomeUnknown
+		if text, ok := outputs[c.CallID]; ok {
+			outcome = classifyOut(text)
 		}
+		// No result recorded: the session may still be running, or the
+		// transcript truncated. Unknown rather than assumed accepted, which
+		// would flatter the acceptance rate.
 
-		for _, fp := range parsePatch(c.Input) {
+		for _, fp := range parsePatches(patches) {
 			file := fp.Path
 			if !isAbsolutePath(file) && meta.CWD != "" {
 				// Patch paths are relative to the session's directory.

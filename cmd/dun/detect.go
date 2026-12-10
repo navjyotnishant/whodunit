@@ -39,40 +39,41 @@ func printDetections(w io.Writer, ds []adapter.Detection, verbose bool) {
 		if d.State == adapter.StateDisabled && !verbose {
 			continue
 		}
-		var mark, note string
+		var markStyle termcolor.Style
+		var markText, note string
 		switch d.State {
 		case adapter.StateDisabled:
-			mark = c.S(termcolor.Muted, "off")
+			markStyle, markText = termcolor.Muted, "off"
 			note = "opt in: dun config set agent." + d.Agent + ".enabled on"
-			fmt.Fprintf(w, "  %-*s %-16s  %s\n", width, d.Agent, mark, c.S(termcolor.Muted, note))
+			fmt.Fprintf(w, "  %-*s %s  %s\n", width, d.Agent, c.S(markStyle, fmt.Sprintf("%-16s", markText)), c.S(termcolor.Muted, note))
 			continue
 		case adapter.StateFound:
 			found++
-			mark = c.S(termcolor.Good, "found")
+			markStyle, markText = termcolor.Good, "found"
 			note = fmt.Sprintf("%d session%s", d.Sessions, plural3(d.Sessions))
 		case adapter.StateEmpty:
 			found++
-			mark = c.S(termcolor.Good, "found")
+			markStyle, markText = termcolor.Good, "found"
 			note = "no sessions for this repository yet"
 		case adapter.StateNotInstalled:
 			// No path: an agent someone does not use is not a problem, and
 			// printing where it would have been is noise.
-			mark = c.S(termcolor.Muted, "not found")
+			markStyle, markText = termcolor.Muted, "not found"
 		case adapter.StateMissing:
 			// The one state that is a mistake rather than a fact. Shows the
 			// root — the value that was configured — not the per-repository
 			// subdirectory derived from it, which the user never typed and
 			// cannot act on.
-			mark = c.S(termcolor.Warn, "path not found")
+			markStyle, markText = termcolor.Warn, "path not found"
 			note = d.Root
 		case adapter.StateError:
-			mark = c.S(termcolor.Warn, "unknown")
+			markStyle, markText = termcolor.Warn, "unknown"
 			note = d.Err.Error()
 		}
 
 		// Padded to the longest agent name, so a name added later cannot
 		// push its row out of line.
-		fmt.Fprintf(w, "  %-*s %-16s", width, d.Agent, mark)
+		fmt.Fprintf(w, "  %-*s %s", width, d.Agent, c.S(markStyle, fmt.Sprintf("%-16s", markText)))
 		if verbose && d.Root != "" && d.State != adapter.StateMissing && d.State != adapter.StateNotInstalled {
 			fmt.Fprintf(w, " %s", c.S(termcolor.Muted, d.Root))
 			if d.Source != adapter.SourceDefault {

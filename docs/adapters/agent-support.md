@@ -92,6 +92,23 @@ Paths in the patch are relative to `session_meta.cwd`, and are resolved to
 absolute before being recorded — a relative path cannot be matched against a
 staged diff.
 
+**Code mode wraps every call in `exec`.** From at least Codex 0.176 (seen in
+the VS Code extension on Windows), every tool call is one `custom_tool_call`
+named `exec`. Its input is a JavaScript program, and an edit sits inside it
+as `tools.apply_patch("*** Begin Patch…")`. The adapter reads only the
+string literal passed to `tools.apply_patch` and parses it like a top-level
+patch. The rest of the script is never read. The call's output is an array
+of text items. `Script completed` counts as applied and `Script failed` as
+failed, and every patch in one `exec` shares that outcome. An argument that
+isn't a literal (a variable, or a template with `${…}`) is skipped, because
+its text can't be known without running the script (WHO-222).
+
+The same mode makes shell edits more common. In the session that exposed
+this, the model edited a C# file with PowerShell (`Get-Content`, rebuild the
+array, `Set-Content`) instead of `apply_patch`. Those edits produce a
+`tool_call` entry named `exec` and no line hashes. That is the shell-edit
+limit described below, not a parsing gap.
+
 **Finding a repository's sessions costs a read per transcript.** Codex files
 sessions by date, not by repository, so the only way to know which
 repository a session belongs to is the `session_meta` record inside it.
