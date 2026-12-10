@@ -102,10 +102,12 @@ func jsStringLiteral(s string) (string, string, bool) {
 		case 'u':
 			if i+1 < len(s) && s[i+1] == '{' {
 				if end := strings.IndexByte(s[i:], '}'); end > 0 {
+					// An out-of-range code point is dropped whole,
+					// braces included, rather than left half-decoded.
 					if r, ok := hexRune(s, i+2, end-2); ok {
 						b.WriteRune(r)
-						i += end
 					}
+					i += end
 				}
 			} else if r, ok := hexRune(s, i+1, 4); ok {
 				b.WriteRune(r)
@@ -122,8 +124,10 @@ func hexRune(s string, at, n int) (rune, bool) {
 	if n <= 0 || at+n > len(s) {
 		return 0, false
 	}
+	// Bounded before the conversion: a \u{…} escape can name a value past
+	// the largest code point, which rune() would wrap rather than reject.
 	v, err := strconv.ParseUint(s[at:at+n], 16, 32)
-	if err != nil || !utf8.ValidRune(rune(v)) {
+	if err != nil || v > utf8.MaxRune || !utf8.ValidRune(rune(v)) {
 		return 0, false
 	}
 	return rune(v), true

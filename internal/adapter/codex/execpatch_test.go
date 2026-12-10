@@ -69,12 +69,13 @@ func TestNestedApplyPatches(t *testing.T) {
 		name, js string
 		want     []string
 	}{
-		{"double quotes", `await tools.apply_patch("a\nb \"q\" A\x42")`, []string{"a\nb \"q\" AB"}},
+		{"double quotes", `await tools.apply_patch("a\nb \"q\" \u0041\x42")`, []string{"a\nb \"q\" AB"}},
 		{"single quotes", `tools.apply_patch( 'it\'s' )`, []string{"it's"}},
 		{"template", "tools.apply_patch(`x\ny`)", []string{"x\ny"}},
 		{"two calls", `tools.apply_patch("one"); tools.apply_patch("two")`, []string{"one", "two"}},
 		{"interpolated template skipped", "tools.apply_patch(`a ${b}`)", nil},
 		{"variable argument skipped", `tools.apply_patch(p)`, nil},
+		{"code point past max dropped", `tools.apply_patch("a\u{FFFFFFFF}b")`, []string{"ab"}},
 		{"unterminated skipped", `tools.apply_patch("abc`, nil},
 		{"shell only", `tools.exec_command({cmd:"echo hi"})`, nil},
 	}
