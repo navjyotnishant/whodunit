@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-14
+
 ### Fixed
 
 - **Codex edits on macOS and newer Windows builds are counted in code mode.** 0.9.1 read a patch only when it was passed to `tools.apply_patch` as a literal, which is how the Windows log wrote it. Codex 0.175 on macOS and 0.177 on Windows first assign the patch to a variable (`const patch = "…"; tools.apply_patch(patch)`), so those edits still showed `line hashes 0`. whodunit now also reads a patch held in a variable declared with a string literal. A patch built at run time is still skipped. (WHO-222)
@@ -320,7 +322,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
-[Unreleased]: https://github.com/navjyotnishant/whodunit/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/navjyotnishant/whodunit/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/navjyotnishant/whodunit/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/navjyotnishant/whodunit/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/navjyotnishant/whodunit/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/navjyotnishant/whodunit/compare/v0.8.0...v0.8.1
