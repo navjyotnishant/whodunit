@@ -74,7 +74,12 @@ func TestNestedApplyPatches(t *testing.T) {
 		{"template", "tools.apply_patch(`x\ny`)", []string{"x\ny"}},
 		{"two calls", `tools.apply_patch("one"); tools.apply_patch("two")`, []string{"one", "two"}},
 		{"interpolated template skipped", "tools.apply_patch(`a ${b}`)", nil},
-		{"variable argument skipped", `tools.apply_patch(p)`, nil},
+		{"undeclared variable skipped", `tools.apply_patch(p)`, nil},
+		// The shape Codex 0.175 on macOS writes (WHO-222).
+		{"const variable", "const patch = \"x\\ny\";\ntext(await tools.apply_patch(patch));", []string{"x\ny"}},
+		{"longer name not confused", `let patch2 = "no"; let patch = "yes"; tools.apply_patch(patch)`, []string{"yes"}},
+		{"computed variable skipped", `const patch = a + "b"; tools.apply_patch(patch)`, nil},
+		{"expression argument skipped", `tools.apply_patch(patch + x)`, nil},
 		{"code point past max dropped", `tools.apply_patch("a\u{FFFFFFFF}b")`, []string{"ab"}},
 		{"unterminated skipped", `tools.apply_patch("abc`, nil},
 		{"shell only", `tools.exec_command({cmd:"echo hi"})`, nil},
