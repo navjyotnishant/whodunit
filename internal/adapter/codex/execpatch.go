@@ -16,30 +16,77 @@ import (
 // tools.apply_patch("*** Begin Patch…") somewhere inside it, so matching on
 // the call's name alone saw no edits at all.
 //
-// Only the string literal passed straight to tools.apply_patch is read. The
-// rest of the script — shell command lines included — is never looked at,
-// for the same reason the plain exec_command input is not (NAV-25).
+// Only the patch handed to tools.apply_patch is read: a string literal passed
+// straight to it, or the literal a plain variable passed to it was declared
+// with. The rest of the script — shell command lines included — is never
+// looked at, for the same reason the plain exec_command input is not (NAV-25).
 const applyPatchCall = "tools.apply_patch("
 
 // nestedApplyPatches returns the patch text of every tools.apply_patch call
-// in js whose argument is a string literal.
+// in js whose argument is a string literal or a variable declared as one.
+// Codex on macOS writes `const patch = "…"; tools.apply_patch(patch)`; the
+// Windows log passed the literal inline. Both are read.
 //
-// An argument that is not a literal — a variable, a concatenation, a
-// template with ${…} — is skipped rather than guessed at: its text cannot
+// Any other argument — a concatenation, a template with ${…}, a variable
+// built at run time — is skipped rather than guessed at: its text cannot
 // be known without running the script.
 func nestedApplyPatches(js string) []string {
 	var out []string
+	rest := js
 	for {
-		i := strings.Index(js, applyPatchCall)
+		i := strings.Index(rest, applyPatchCall)
 		if i < 0 {
 			return out
 		}
-		js = strings.TrimLeft(js[i+len(applyPatchCall):], " \t\r\n")
-		if s, rest, ok := jsStringLiteral(js); ok {
+		rest = strings.TrimLeft(rest[i+len(applyPatchCall):], " \t\r\n")
+		if s, after, ok := jsStringLiteral(rest); ok {
 			out = append(out, s)
-			js = rest
+			rest = after
+		} else if s, ok := declaredLiteral(js, jsIdent(rest)); ok {
+			out = append(out, s)
 		}
 	}
+}
+
+// jsIdent returns the identifier at the start of s when it is the whole
+// argument, i.e. followed by ")".
+func jsIdent(s string) string {
+	n := 0
+	for n < len(s) && (s[n] == '_' || s[n] == '$' || s[n] >= 'a' && s[n] <= 'z' ||
+		s[n] >= 'A' && s[n] <= 'Z' || n > 0 && s[n] >= '0' && s[n] <= '9') {
+		n++
+	}
+	if n == 0 || !strings.HasPrefix(strings.TrimLeft(s[n:], " \t\r\n"), ")") {
+		return ""
+	}
+	return s[:n]
+}
+
+// declaredLiteral finds `const|let|var name = <string literal>` in js.
+// ponytail: first declaration wins; a name reassigned later in the script
+// is read as its first value.
+func declaredLiteral(js, name string) (string, bool) {
+	if name == "" {
+		return "", false
+	}
+	for _, kw := range []string{"const ", "let ", "var "} {
+		decl := kw + name
+		for off := 0; ; {
+			i := strings.Index(js[off:], decl)
+			if i < 0 {
+				break
+			}
+			off += i + len(decl)
+			s := strings.TrimLeft(js[off:], " \t")
+			if !strings.HasPrefix(s, "=") {
+				continue // a longer name, e.g. patch2
+			}
+			if v, _, ok := jsStringLiteral(strings.TrimLeft(s[1:], " \t\r\n")); ok {
+				return v, true
+			}
+		}
+	}
+	return "", false
 }
 
 // parsePatches parses several apply_patch envelopes as one list of files.

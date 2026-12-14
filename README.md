@@ -265,6 +265,36 @@ At commit time, `dun` checks which staged files were touched by a recent
 session and, if the exact text matches, upgrades confidence to
 `intersected`.
 
+### Codex: one extra setup step
+
+whodunit can attribute a Codex edit only when Codex makes it with its
+`apply_patch` tool. Recent Codex versions often write files with shell
+commands instead (`cat >> file`, `printf > file`, PowerShell `Set-Content`),
+and those edits leave no line-level record. They show up in `dun sync` as
+agent events with `line hashes 0`.
+
+Tell Codex to use `apply_patch` by adding this to an `AGENTS.md`:
+
+```md
+# Editing files
+
+Always create and edit files with the apply_patch tool. Never write
+files through shell commands: no Set-Content, Add-Content, Out-File,
+New-Item, `>` or `>>` redirection, sed -i or perl -i.
+```
+
+Put it in one of two places:
+
+| Where | Covers |
+|---|---|
+| `AGENTS.md` at the repository root, committed | everyone who runs Codex in that repository |
+| `~/.codex/AGENTS.md` (Windows: `%USERPROFILE%\.codex\AGENTS.md`) | you, in every repository |
+
+If `AGENTS.md` already exists, add the section to it. Codex reads both files
+and combines them. If you set `CODEX_HOME`, the personal file is
+`$CODEX_HOME/AGENTS.md`. Details and test results are in
+[docs/adapters/agent-support.md](docs/adapters/agent-support.md#codex-cli).
+
 ### Claude Desktop (Cowork)
 
 Claude Desktop's agent mode, Cowork, runs in one of two places, and
