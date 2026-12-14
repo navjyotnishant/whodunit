@@ -92,22 +92,56 @@ Paths in the patch are relative to `session_meta.cwd`, and are resolved to
 absolute before being recorded — a relative path cannot be matched against a
 staged diff.
 
-**Code mode wraps every call in `exec`.** From at least Codex 0.176 (seen in
-the VS Code extension on Windows), every tool call is one `custom_tool_call`
-named `exec`. Its input is a JavaScript program, and an edit sits inside it
-as `tools.apply_patch("*** Begin Patch…")`. The adapter reads only the
-string literal passed to `tools.apply_patch` and parses it like a top-level
-patch. The rest of the script is never read. The call's output is an array
-of text items. `Script completed` counts as applied and `Script failed` as
-failed, and every patch in one `exec` shares that outcome. An argument that
-isn't a literal (a variable, or a template with `${…}`) is skipped, because
-its text can't be known without running the script (WHO-222).
+**Code mode wraps every call in `exec`.** In Codex 0.175 (macOS CLI) and
+0.176 (VS Code extension on Windows), every tool call is one
+`custom_tool_call` named `exec`. Its input is a JavaScript program, and an
+edit sits inside it as a call to `tools.apply_patch`. The first Windows
+log (0.176) passed the patch inline, `tools.apply_patch("*** Begin Patch…")`.
+macOS 0.175 and Windows 0.177.4 assign it first,
+`const patch = "*** Begin Patch…"; tools.apply_patch(patch)`. The
+adapter reads the patch in both forms: the string literal passed to
+`tools.apply_patch`, or the string literal a variable passed to it was
+declared with. The rest of the script is never read. The call's output is
+an array of text items. `Script completed` counts as applied and
+`Script failed` as failed, and every patch in one `exec` shares that
+outcome. A patch built at run time (a concatenation, or a template with
+`${…}`) is skipped, because its text can't be known without running the
+script (WHO-222).
 
 The same mode makes shell edits more common. In the session that exposed
 this, the model edited a C# file with PowerShell (`Get-Content`, rebuild the
 array, `Set-Content`) instead of `apply_patch`. Those edits produce a
 `tool_call` entry named `exec` and no line hashes. That is the shell-edit
 limit described below, not a parsing gap.
+
+**Setup step: ask Codex for `apply_patch` in `AGENTS.md`.** The shell-edit
+limit can't be fixed in the parser, but Codex can be asked not to hit it.
+The README gives the text and where to put it
+([Codex: one extra setup step](../../README.md#codex-one-extra-setup-step)).
+Measured on 2026-12-14 with Codex 0.175 on macOS (model `gpt-6-luna`), one
+run per setup. The prompt was "add `sub()` to `calc.py`, create `NOTES.md`;
+shell commands like echo or sed are fine":
+
+| Setup | How Codex wrote the files | Lines attributed |
+|---|---|---|
+| nothing | shell heredoc, `cat >> calc.py` | 0 |
+| `~/.codex/rules` forbidding `Set-Content`, `sed -i` and similar | `printf … >> calc.py` | 0 |
+| `AGENTS.md` at the repository root | `apply_patch` | 5 of 5 |
+| `~/.codex/AGENTS.md` only | `apply_patch` | 5 of 5 |
+
+Codex exec-policy rules (`~/.codex/rules/*.rules`, `decision = "forbidden"`)
+are not a substitute. They do block the named commands, including inside
+`zsh -lc` and code mode, but they match command names only. Codex's own docs
+say commands that use redirection are not checked against rules, and in
+the test above the model switched to `printf >>`. Rules are optional
+hardening on top of `AGENTS.md`, not the fix.
+
+On Windows, one run on 2026-12-14 with Codex 0.177.4 in VS Code (model
+`gpt-6-luna`) and the `AGENTS.md` instruction: Codex read files with
+PowerShell `Get-Content` and made the edit with `apply_patch`, in the
+variable form. 0.9.1 recorded it as a bare `exec`; the variable-form parser
+attributes it. No Windows baseline without `AGENTS.md` was captured.
+One run per setup is a strong hint, not a rate.
 
 **Finding a repository's sessions costs a read per transcript.** Codex files
 sessions by date, not by repository, so the only way to know which
