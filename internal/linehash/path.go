@@ -1,6 +1,6 @@
 // Author: Navjyot Nishant
 // Created: 2026-08-14
-// Last updated: 2026-08-14
+// Last updated: 2026-12-15
 // Description: The one spelling of a path that both sides of a match use.
 
 package linehash
@@ -41,5 +41,20 @@ func Canonical(p string) string {
 	if resolved, err := filepath.EvalSymlinks(p); err == nil {
 		p = resolved
 	}
-	return strings.ReplaceAll(p, `\`, "/")
+	return UpperDrive(strings.ReplaceAll(p, `\`, "/"))
+}
+
+// UpperDrive upper-cases a leading Windows drive letter: "d:/x" -> "D:/x".
+//
+// Drive letters are case-insensitive, but the two halves of a match spell
+// them differently. Codex on Windows records "d:/repo/file.cs" while the
+// commit hook's working directory, through EvalSymlinks, is "D:\repo". An
+// exact compare then matches nothing and the commit is stamped unmatched
+// although Codex wrote it. Only the drive letter is folded: the rest of the
+// path keeps its case, which is significant on most filesystems.
+func UpperDrive(p string) string {
+	if len(p) >= 2 && p[1] == ':' && 'a' <= p[0] && p[0] <= 'z' {
+		return string(p[0]-'a'+'A') + p[1:]
+	}
+	return p
 }

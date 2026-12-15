@@ -33,6 +33,9 @@ func newStatusCmd() *cobra.Command {
 			"no visiting each one in turn.\n\n" +
 			"--repo reports a specific repository from anywhere; it takes a path\n" +
 			"or a repo id, the same as `dun journal --repo`.",
+		// No positional arguments. Without this, `dun status full` ran as
+		// plain `dun status` and the extra word was dropped silently (WHO-224).
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runStatus(cmd, repoFlag)
 		},
