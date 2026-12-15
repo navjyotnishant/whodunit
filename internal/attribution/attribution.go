@@ -9,6 +9,7 @@ import (
 
 	"github.com/navjyotnishant/whodunit/internal/declared"
 	"github.com/navjyotnishant/whodunit/internal/journal"
+	"github.com/navjyotnishant/whodunit/internal/linehash"
 	"github.com/navjyotnishant/whodunit/internal/spec"
 )
 
@@ -58,12 +59,12 @@ type StagedEvidence struct {
 
 // comparablePath spells a path one way so two producers can be compared.
 //
-// Separators only, and no filesystem access: this runs per staged file on
+// Separators and drive-letter case only, no filesystem access: this runs per staged file on
 // the commit path. The larger differences — /tmp against /private/tmp, and
 // Windows' 8.3 short names — are resolved by the callers, which know the
 // repository root and can do it once.
 func comparablePath(p string) string {
-	return strings.ReplaceAll(p, `\`, "/")
+	return linehash.UpperDrive(strings.ReplaceAll(p, `\`, "/"))
 }
 
 func Determine(entries []journal.Entry, stagedFiles []string, agentLineHashes map[uint64]struct{}, staged StagedEvidence, now time.Time) spec.Trailer {

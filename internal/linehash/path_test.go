@@ -110,3 +110,17 @@ func TestDistinctPathsDoNotCollide(t *testing.T) {
 		seen[h] = p
 	}
 }
+
+func TestUpperDrive(t *testing.T) {
+	for in, want := range map[string]string{
+		"d:/repo/a.go": "D:/repo/a.go",
+		"D:/repo/a.go": "D:/repo/a.go",
+		"/home/d:/x":   "/home/d:/x",
+		"d":            "d",
+		"":             "",
+	} {
+		if got := UpperDrive(in); got != want {
+			t.Errorf("UpperDrive(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -276,6 +276,27 @@ func TestDetermineMatchesAcrossSeparatorSpellings(t *testing.T) {
 	}
 }
 
+func TestDetermineMatchesAcrossDriveLetterCase(t *testing.T) {
+	// Codex on Windows records "d:/repo/…" while the hook's working
+	// directory resolves to "D:\repo". Seen on a user's machine: a commit
+	// Codex wrote was stamped unmatched.
+	now := time.Now()
+	entries := []journal.Entry{{
+		Timestamp: now.Add(-time.Hour),
+		Event:     "tool_use",
+		Agent:     "codex",
+		Session:   "s1",
+		File:      "d:/repo/Controllers/Admin.cs",
+	}}
+
+	got := Determine(entries, []string{`D:\repo\Controllers\Admin.cs`},
+		map[uint64]struct{}{1: {}}, StagedEvidence{}, now)
+
+	if got.Status != spec.StatusAssisted {
+		t.Errorf("status = %q, want assisted: d: and D: are the same drive", got.Status)
+	}
+}
+
 // The model comes from the LAST relevant entry, not the first (NAV-117).
 //
 // A commit can contain edits from more than one model — a session that

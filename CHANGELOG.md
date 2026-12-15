@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-15
+
+### Fixed
+
+- **Codex commits on Windows are attributed instead of stamped `unmatched`.** Codex writes file paths with a lowercase drive letter (`d:/repo/…`) while the commit hook sees the repository as `D:\repo`. The two were compared exactly, so no Codex edit matched a committed file, and a commit Codex wrote was labelled `status=unmatched`. The drive letter is now compared without case; the rest of the path still is. (WHO-224)
+- **`dun status` rejects arguments it does not take.** `dun status full` used to run as plain `dun status` and drop the extra word silently. It now fails with an error. (WHO-224)
+
 ## [0.9.2] - 2026-12-14
 
 ### Fixed
