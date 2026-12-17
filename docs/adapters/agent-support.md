@@ -8,7 +8,7 @@ from vendor documentation, which describes intent rather than what lands on
 disk. Where something could not be verified, the row says so instead of
 guessing.
 
-**Last surveyed: 2026-08-13; Claude Desktop added 2026-11-05; Kiro app added 2026-12-14, Kiro CLI 2026-12-16.**
+**Last surveyed: 2026-08-13; Claude Desktop added 2026-11-05; Kiro app added 2026-12-14 (human edits 2026-12-17), Kiro CLI 2026-12-16.**
 
 For what each agent records on disk versus what whodunit reads — with counts,
 privacy classification and the two fields we were ignoring — see
@@ -358,10 +358,11 @@ Outcomes are recorded twice. A `tool_result` carries `success: true|false`.
 A gated call is preceded by `pending_interaction`
 (`interactionType: tool_approval`) and followed by `interaction_resolved`
 with `selectedOption` `accept`, `reject` or `always-accept`. All are joined
-by `toolCallId`. In the sessions surveyed, only `execute_bash` was gated this way:
-`fs_write` and `str_replace` ran without a recorded approval, and when Kiro
-asked about a file change it asked in chat, so the answer is a `user`
-message rather than an `interaction_resolved`. A change the user then asks
+by `toolCallId`. In the sessions surveyed, which ran with Autopilot on, only
+`execute_bash` was gated this way: `fs_write` and `str_replace` ran without a
+recorded approval, and when Kiro asked about a file change it asked in chat,
+so the answer is a `user` message rather than an `interaction_resolved`. With
+Autopilot off, file writes are gated too (see below). A change the user then asks
 to undo shows up as a second `str_replace` reversing the first; the staged
 diff decides which lines count.
 
@@ -383,6 +384,36 @@ Usage is reported in **credits**, not tokens: `usage_summary` gives a
 credit amount and `elapsedTime` per turn. Token, cache and reasoning columns
 would stay `NULL` for Kiro, as they do for `agy`, rather than reading as
 zero.
+
+#### Human edits and undo (Kiro app)
+
+Tested 2026-12-17 in the app with Autopilot off, model `qwen3-coder-next`.
+Whether file writes are gated depends on that switch: `session.json`
+`autopilot: true` (the surveyed sessions) applies them with no review, while
+Autopilot off shows a **Review changes** screen for every write, recorded as
+`pending_interaction` (`_meta.kiro.type: turn_approval`, with a `files`
+list) and `interaction_resolved` `accept` or `reject`. The review accepts or
+rejects a whole file; it cannot reject one change inside a file.
+
+Every successful write's `tool_result` carries
+`_meta.kiro.checkpoint` `{original, modified}`, two `kiro-snapshot-v2://`
+URIs. Each names a copy of the file kept in
+`sess_<uuid>/snapshots/<id>/<file>`, with a `.hash` file beside it.
+`original` is the file before the write (absent for a new file); `modified`
+is the file after it.
+
+| What the person did | What the session records |
+|---|---|
+| Changed Kiro's proposal in the review, then accepted | the call's `text` / `newStr` differs from the `modified` snapshot |
+| Edited the file after accepting, then Kiro edited it again | one write's `modified` snapshot differs from the next write's `original` |
+| Rejected part of a change by editing it out before accepting | same as the first row |
+| Clicked **Revert changes** | `{type: "tool_revert", toolCallId}`, naming the write undone |
+| Clicked **Restore** on a checkpoint | `{type: "tombstone", kind: "checkpoint_revert", effectiveFromMessageId, metadata.affectedFiles}`; earlier lines stay in the file, so writes from that message on must be ignored |
+
+A human edit made after Kiro's last write to a file leaves no trace in the
+session; the commit-time comparison catches it, as for every agent. Kiro
+also records failed calls (a `str_replace` missing its `path`) next to the
+retry that worked; only `success: true` results count.
 
 Kiro IDE's `globalStorage/kiro.kiroagent` holds only configuration (16 KB);
 the session store above is the one to read. Not verified: Windows and Linux
@@ -409,7 +440,7 @@ It writes one of two formats depending on the engine:
 
 Run headless, the default engine asks before file writes as well as shell
 commands (`consent.capability: fs_write`), and records each refusal; the app
-did not gate file edits in the sessions surveyed. MCP calls are gated in
+gates file edits only with Autopilot off. MCP calls are gated in
 both. `--effort high` was not saved by either engine.
 
 **Duplicates.** `kiro-cli chat --v3 --resume` on a directory whose latest
