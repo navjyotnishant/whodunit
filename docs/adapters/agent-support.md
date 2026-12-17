@@ -8,7 +8,7 @@ from vendor documentation, which describes intent rather than what lands on
 disk. Where something could not be verified, the row says so instead of
 guessing.
 
-**Last surveyed: 2026-08-13; Claude Desktop added 2026-11-05.**
+**Last surveyed: 2026-08-13; Claude Desktop added 2026-11-05; Kiro app added 2026-12-14, Kiro CLI 2026-12-16.**
 
 For what each agent records on disk versus what whodunit reads — with counts,
 privacy classification and the two fields we were ignoring — see
@@ -23,6 +23,7 @@ privacy classification and the two fields we were ignoring — see
 | [`agy` (Antigravity CLI)](#agy-antigravity-cli) | `intersected` | Shipped |
 | [Claude Desktop (Cowork)](#claude-desktop-cowork) | `intersected` local, `declared` cloud | Shipped (local), opt-in |
 | [Desktop Commander](#claude-desktop-cowork) | `intersected` | Shipped, opt-in |
+| [Kiro](#kiro) (app and CLI) | `intersected` | Reachable — format verified, adapter not built (WHO-223) |
 | [Cursor](#cursor) | `intersected` | Reachable — format verified, adapter not built |
 | [GitHub Copilot](#github-copilot) | `intersected` | Reachable — format verified, adapter not built |
 | [Antigravity IDE](#antigravity-ide) | `inferred` | Bodies encrypted |
@@ -42,19 +43,24 @@ the transcript can be matched against what was actually staged. That is what
 `intersected` means, and it is the only level that proves the agent's output
 survived to the commit.
 
-| | Claude Code | Codex CLI | `agy` |
-|---|---|---|---|
-| Store | `~/.claude/projects/<slug>/*.jsonl` | `~/.codex/sessions/Y/M/D/rollout-*.jsonl` | `~/.gemini/antigravity-cli/conversations/<uuid>.db` |
-| Format | JSONL, append-only | JSONL, append-only | SQLite + protobuf blobs |
-| Repo key | path slug (`/` → `-`) | `session_meta.cwd` | workspace URI in payload |
-| Edit record | `tool_use` Edit/Write | `custom_tool_call` `apply_patch` | `replace_file_content`, `write_file` |
-| Produced text | `content` / `new_string` | unified-diff `+` lines | `ReplacementContent` |
-| Line numbers | derived | derived | given (`StartLine`/`EndLine`) |
-| Call/result pairing | `tool_use_id` | `call_id` | step type 15 → 5/8/9/21 |
-| Other tool calls | `tool_use.name` | call payload `name` | payload, after `call_<id>` |
-| MCP calls | named — `mcp__<server>__<method>` | named as its own call type | none — shells out via `run_command` |
-| Agent version | `version` field | `session_meta.cli_version` | not yet located |
-| **Ceiling** | **`intersected`** | **`intersected`** | **`intersected`** |
+Kiro is in the table for comparison: it records the same kind of text, but
+its adapter is not built yet ([Kiro](#kiro)). The Kiro column is the app and
+Kiro CLI's default engine, which write the same files; CLI's `--v2` engine
+writes a second format, described in that section.
+
+| | Claude Code | Codex CLI | `agy` | Kiro *(not built)* |
+|---|---|---|---|---|
+| Store | `~/.claude/projects/<slug>/*.jsonl` | `~/.codex/sessions/Y/M/D/rollout-*.jsonl` | `~/.gemini/antigravity-cli/conversations/<uuid>.db` | `~/.kiro/sessions/<hash>/sess_<uuid>/messages.jsonl` |
+| Format | JSONL, append-only | JSONL, append-only | SQLite + protobuf blobs | JSONL `{id, payload, timestamp}` + `session.json` |
+| Repo key | path slug (`/` → `-`) | `session_meta.cwd` | workspace URI in payload | the edited file's `path` (see [Kiro](#kiro)) |
+| Edit record | `tool_use` Edit/Write | `custom_tool_call` `apply_patch` | `replace_file_content`, `write_file` | `tool_call` `str_replace`, `fs_write` |
+| Produced text | `content` / `new_string` | unified-diff `+` lines | `ReplacementContent` | `newStr` / `text` |
+| Line numbers | derived | derived | given (`StartLine`/`EndLine`) | derived |
+| Call/result pairing | `tool_use_id` | `call_id` | step type 15 → 5/8/9/21 | `toolCallId` |
+| Other tool calls | `tool_use.name` | call payload `name` | payload, after `call_<id>` | `toolName` |
+| MCP calls | named — `mcp__<server>__<method>` | named as its own call type | none — shells out via `run_command` | named — `tool_result._meta.kiro.serverName` |
+| Agent version | `version` field | `session_meta.cli_version` | not yet located | none recorded (only `schemaVersion`) |
+| **Ceiling** | **`intersected`** | **`intersected`** | **`intersected`** | **`intersected`** |
 
 ### Claude Code
 
@@ -325,6 +331,98 @@ Not verified: Windows and Linux store locations, and whether Cowork's
 `Edit` results carry the same rejection signal as Claude Code's.
 
 
+### Kiro
+
+Not built yet (WHO-223). Surveyed on macOS on 2026-12-14: 16 sessions from
+one day of work, model `minimax-m2.5`.
+
+Store: `~/.kiro/sessions/<workspace-hash>/sess_<uuid>/`, one directory per
+session, holding `session.json` (`id`, `title`, `workspacePaths`,
+`modelId`, `createdAt`, `lastModifiedAt`) and `messages.jsonl`. Each line is
+`{id, payload, timestamp}`, and `payload.type` is one of `user`,
+`assistant`, `tool_call`, `tool_result`, `usage_summary`,
+`pending_interaction`, `interaction_resolved`, `turn_start`, `turn_end`,
+`session_event`, `session_metadata` or `session_start`.
+
+Edits arrive as two tools, both carrying the text produced:
+
+| Tool | `args` | Like |
+|---|---|---|
+| `str_replace` | `{path, oldStr, newStr}` | Claude Code's Edit |
+| `fs_write` | `{path, text}`, the whole file | Claude Code's Write |
+
+Shell commands are `execute_bash`, with the same limit as every other
+agent: no diff, no lines.
+
+Outcomes are recorded twice. A `tool_result` carries `success: true|false`.
+A gated call is preceded by `pending_interaction`
+(`interactionType: tool_approval`) and followed by `interaction_resolved`
+with `selectedOption` `accept`, `reject` or `always-accept`. All are joined
+by `toolCallId`. In the sessions surveyed, only `execute_bash` was gated this way:
+`fs_write` and `str_replace` ran without a recorded approval, and when Kiro
+asked about a file change it asked in chat, so the answer is a `user`
+message rather than an `interaction_resolved`. A change the user then asks
+to undo shows up as a second `str_replace` reversing the first; the staged
+diff decides which lines count.
+
+**The session's workspace is not the repository it edits.** Sessions opened
+on one checkout (`whodunit-pro`) wrote into another (`~/whodunit-pro-deploy`,
+a separate clone). An adapter must match a session to a repository by the
+`path` of each edit, not by `workspacePaths`.
+
+Measured on that machine: Kiro made two `str_replace` edits to one Go file,
+5 and 162 new lines, all accepted with `success: true`, and every one of the
+167 lines is still in the file. The commit that shipped them (185 lines
+added) landed as `status=undetermined`, because no adapter reads Kiro. A clean
+re-run in the `whodunit-pro` checkout itself was worse: a commit whose 12
+added lines all came from Kiro's `fs_write` and `str_replace` landed as
+`status=unassisted`, a false negative rather than an unknown. That is the
+gap WHO-223 closes.
+
+Usage is reported in **credits**, not tokens: `usage_summary` gives a
+credit amount and `elapsedTime` per turn. Token, cache and reasoning columns
+would stay `NULL` for Kiro, as they do for `agy`, rather than reading as
+zero.
+
+Kiro IDE's `globalStorage/kiro.kiroagent` holds only configuration (16 KB);
+the session store above is the one to read. Not verified: Windows and Linux
+locations. Neither the app nor CLI records its own version.
+
+#### Kiro CLI
+
+Surveyed 2026-12-16 with Kiro CLI 3.11.1 run headless
+(`kiro-cli chat --no-interactive`), cheapest model, in `whodunit-pro`.
+It writes one of two formats depending on the engine:
+
+| | Default engine (`--v3`) | `--v2` engine |
+|---|---|---|
+| Store | `~/.kiro/sessions/<hash>/sess_<uuid>/` — the app's store | `~/.kiro/sessions/cli/<uuid>.jsonl` + `<uuid>.json` |
+| Records | same as the app | `{version, kind, data}`, kinds `Prompt`, `AssistantMessage`, `ToolResults` |
+| Whole-file write | `fs_write` `{path, text}` | `write` `{command:"create", path, content}` |
+| Partial edit | `str_replace` `{path, oldStr, newStr}` | `write` `{command:"strReplace", path, oldStr, newStr}` |
+| Shell | `execute_bash` `{command}` | `shell` `{command, working_dir}` |
+| MCP call | `tool_call` `{tool_id:"tool::<server>::<tool>"}`; result `_meta.kiro.serverName`, `actionType: mcp_<server>_<tool>` | bare tool name; `results.<id>.tool.kind.Mcp.serverName` |
+| Refusal | `interaction_resolved` `reject`, result `status: denied` | result `status: error`, "Permission request failed" |
+| Usage | credits per turn (`usage_summary`) | none; `.json` has model and context % |
+| Repo | file paths; results also carry `_meta.kiro.resources` `[{provider:"github", owner, name}]` | `cwd` in `.json`, file paths |
+| Headless marker | `session.json` `_meta.kiro.nonInteractive: true` | separate store |
+
+Run headless, the default engine asks before file writes as well as shell
+commands (`consent.capability: fs_write`), and records each refusal; the app
+did not gate file edits in the sessions surveyed. MCP calls are gated in
+both. `--effort high` was not saved by either engine.
+
+**Duplicates.** `kiro-cli chat --v3 --resume` on a directory whose latest
+session is a `--v2` one copies that session into the app's store as
+`sess` directory `cli_<v2-uuid>_<suffix>`, with the same tool-call IDs. The
+adapter must count an edit once by `toolCallId` across both stores, or every
+resumed session doubles its lines.
+
+Not observable headless: whether a human edited the output (CLI has no
+editor) and context compaction — `/compact` sent with `--no-interactive` is
+treated as an ordinary prompt and nothing is compacted.
+
+
 ### Cursor
 
 One store serves both the IDE and `cursor-agent`, so a single adapter would
@@ -505,6 +603,8 @@ than "the adapter could not look."
 | `agy` | `~/.gemini/antigravity-cli/` | ? | ? |
 | Cursor | `~/.cursor/chats/` + `~/Library/Application Support/Cursor/` | `%APPDATA%\Cursor\`? | `~/.config/Cursor/`? |
 | Antigravity IDE | `~/.gemini/antigravity/` | ? | ? |
+| Kiro | `~/.kiro/sessions/` | `%USERPROFILE%\.kiro\sessions\`? | `~/.kiro/sessions/`? |
+| Kiro CLI `--v2` | `~/.kiro/sessions/cli/` | `%USERPROFILE%\.kiro\sessions\cli\`? | `~/.kiro/sessions/cli/`? |
 
 Question marks are conventions, not observations. Cursor is the one where
 the app-support path definitely differs — macOS `~/Library/Application
