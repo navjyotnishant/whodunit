@@ -9,6 +9,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -43,25 +44,7 @@ func TestKiroSurveyCommitIsIntersected(t *testing.T) {
 	}
 	git(t, repo, "apply", "--index", diff)
 
-	// The scrubbed session records /repo; point it at this checkout, and
-	// move it to yesterday so it stays inside the lookback window however
-	// old the fixture gets.
-	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02T")
-	store := t.TempDir()
-	t.Setenv("WHODUNIT_KIRO_PATH", store)
-	copyTree(t, filepath.Join(fixture, "store"), store)
-	sessions, _ := filepath.Glob(filepath.Join(store, "*", "*", "messages.jsonl"))
-	for _, p := range sessions {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		s := strings.ReplaceAll(string(b), `"/repo/`, `"`+filepath.ToSlash(realRepo)+`/`)
-		s = strings.ReplaceAll(s, `"2026-12-14T`, `"`+yesterday)
-		if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	replayKiroStore(t, fixture, realRepo)
 
 	wd, _ := os.Getwd()
 	defer os.Chdir(wd)
@@ -86,6 +69,87 @@ func TestKiroSurveyCommitIsIntersected(t *testing.T) {
 		t.Errorf("model = %q, want Claude Sonnet 4.5", tr.Model)
 	}
 	t.Logf("trailer: %s", tr.Format())
+}
+
+// replayKiroStore installs a fixture's scrubbed Kiro store as the kiro
+// root. The sessions record /repo; they are pointed at repo, and moved to
+// yesterday so they stay inside the lookback window however old the fixture
+// gets.
+func replayKiroStore(t *testing.T, fixture, repo string) {
+	t.Helper()
+	yesterday := time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02T")
+	store := t.TempDir()
+	t.Setenv("WHODUNIT_KIRO_PATH", store)
+	copyTree(t, filepath.Join(fixture, "store"), store)
+	sessions, _ := filepath.Glob(filepath.Join(store, "*", "*", "messages.jsonl"))
+	for _, p := range sessions {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := strings.ReplaceAll(string(b), `"/repo/`, `"`+filepath.ToSlash(repo)+`/`)
+		s = recordedDay.ReplaceAllString(s, `"`+yesterday)
+		if err := os.WriteFile(p, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+var recordedDay = regexp.MustCompile(`"2026-12-\d\dT`)
+
+// T030: a person changed what Kiro wrote into humanedit_h2.go during review
+// (H2a). While any of Kiro's lines survive the commit is intersected and
+// says nothing more; once none do it is observed, and changed_by=human
+// says why (contracts/trailer-and-journal.md).
+func TestKiroHumanEditChangedBy(t *testing.T) {
+	fixture := filepath.Join("..", "..", "internal", "adapter", "kiro", "testdata", "humanedit-1217")
+	cases := []struct {
+		name, content string
+		method        spec.Method
+		changedBy     spec.ChangedBy
+	}{
+		{
+			"Kiro's lines survive",
+			"package main\n\nfunc H2a() string {\n\treturn \"h2a-human\"\n}\n\nfunc H2b() string {\n\treturn \"h2b-agent\"\n}\n",
+			spec.MethodIntersected, "",
+		},
+		{
+			"none of Kiro's lines survive",
+			"// rewritten by hand\n",
+			spec.MethodObserved, spec.ChangedByHuman,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("WHODUNIT_HOME", t.TempDir())
+			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+			t.Setenv("WHODUNIT_CODEX_PATH", filepath.Join(t.TempDir(), "none"))
+			t.Setenv("WHODUNIT_AGY_PATH", filepath.Join(t.TempDir(), "none"))
+
+			repo := t.TempDir()
+			realRepo, err := filepath.EvalSymlinks(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			git(t, repo, "init", "-q")
+			git(t, repo, "commit", "-q", "--allow-empty", "-m", "base")
+			if err := os.WriteFile(filepath.Join(realRepo, "humanedit_h2.go"), []byte(c.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			git(t, repo, "add", "humanedit_h2.go")
+			replayKiroStore(t, fixture, realRepo)
+
+			wd, _ := os.Getwd()
+			defer os.Chdir(wd)
+			if err := os.Chdir(repo); err != nil {
+				t.Fatal(err)
+			}
+			tr := determineTrailer("")
+			if tr.Agent != "kiro" || tr.Method != c.method || tr.ChangedBy != c.changedBy {
+				t.Errorf("trailer = %s, want method=%s changed_by=%q agent=kiro", tr.Format(), c.method, c.changedBy)
+			}
+		})
+	}
 }
 
 func copyTree(t *testing.T, from, to string) {

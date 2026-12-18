@@ -273,8 +273,10 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 		session = filepath.Base(filepath.Dir(path))
 	}
 
+	calls := callsOf(recs, meta)
+	modified := userModified(filepath.Dir(path), calls)
 	var entries []journal.Entry
-	for _, c := range callsOf(recs, meta) {
+	for _, c := range calls {
 		if c.Timestamp.Before(since) {
 			continue
 		}
@@ -292,6 +294,9 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 			e.Tool = c.Kind()
 			if c.File() != "" {
 				e.File = linehash.Canonical(c.File())
+			}
+			if m, ok := modified[c.ToolCallID]; ok {
+				e.UserModified = &m
 			}
 			// Lines only for a write that applied and was not undone: a
 			// rejected or failed one never reached the file, and a reverted

@@ -107,15 +107,15 @@ implementation tasks.
 
 ### Tests for User Story 3
 
-- [ ] T027 [P] [US3] Test in `internal/adapter/kiro/snapshots_test.go`: a review edit (proposal ≠ `modified` snapshot) gives `UserModified=true`. Equal content gives `false`. A missing snapshot gives nil. (Jira WHO-303)
-- [ ] T028 [P] [US3] Test in `internal/adapter/kiro/snapshots_test.go`: an edit between writes (write N `modified` ≠ write N+1 `original`) sets `UserModified=true` on write N. (Jira WHO-304)
-- [ ] T029 [P] [US3] Test in `internal/adapter/kiro/snapshots_test.go`: a `.hash` mismatch treats the snapshot as missing. (Jira WHO-305)
-- [ ] T030 [US3] Hook-level test in `cmd/dun/hook_kiro_test.go`: committing `humanedit_h2.go` from the `humanedit-1217` replay gives `changed_by=human` only when the method is `observed`, per contracts/trailer-and-journal.md. (Jira WHO-306)
+- [X] T027 [P] [US3] Test in `internal/adapter/kiro/snapshots_test.go`: a review edit (proposal ≠ `modified` snapshot) gives `UserModified=true`. Equal content gives `false`. A missing snapshot gives nil. (Jira WHO-303)
+- [X] T028 [P] [US3] Test in `internal/adapter/kiro/snapshots_test.go`: an edit between writes (write N `modified` ≠ write N+1 `original`) sets `UserModified=true` on write N. (Jira WHO-304)
+- [X] T029 [P] [US3] Test in `internal/adapter/kiro/snapshots_test.go`: a `.hash` mismatch treats the snapshot as missing. (Jira WHO-305)
+- [X] T030 [US3] Hook-level test in `cmd/dun/hook_kiro_test.go`: committing `humanedit_h2.go` from the `humanedit-1217` replay gives `changed_by=human` only when the method is `observed`, per contracts/trailer-and-journal.md. (Jira WHO-306)
 
 ### Implementation for User Story 3
 
-- [ ] T031 [US3] Implement snapshot URI parsing and resolution in `internal/adapter/kiro/snapshots.go`: `kiro-snapshot-v2://<sid>:<id>/?originalPath=…` → `sess_<uuid>/snapshots/<id>/<basename>`, verified against `.hash` (SHA-256) (research R5, data-model.md `KiroEdit.SnapOriginal`, `KiroEdit.SnapModified`). (Jira WHO-307)
-- [ ] T032 [US3] Set `journal.Entry.UserModified` in `internal/adapter/kiro/snapshots.go` per research R5, comparing in memory and storing no content (FR-012). (Jira WHO-308)
+- [X] T031 [US3] Implement snapshot URI parsing and resolution in `internal/adapter/kiro/snapshots.go`: `kiro-snapshot-v2://<sid>:<id>/?originalPath=…` → `sess_<uuid>/snapshots/<id>/<basename>`, verified against `.hash` (SHA-256) (research R5, data-model.md `KiroEdit.SnapOriginal`, `KiroEdit.SnapModified`). (Jira WHO-307)
+- [X] T032 [US3] Set `journal.Entry.UserModified` in `internal/adapter/kiro/snapshots.go` per research R5, comparing in memory and storing no content (FR-012). (Jira WHO-308)
 
 **Checkpoint**: quickstart § 3's `user_modified` column matches.
 
