@@ -32,6 +32,7 @@ import (
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/claudedesktop"
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/codex"
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/desktopcommander"
+	_ "github.com/navjyotnishant/whodunit/internal/adapter/kiro"
 )
 
 // Entry is one observed agent action, as dun journals it.

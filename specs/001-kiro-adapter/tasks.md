@@ -27,11 +27,11 @@ implementation tasks.
 
 **Purpose**: package skeleton and scrubbed fixtures.
 
-- [ ] T001 Create package `internal/adapter/kiro` with `adapter.go` declaring `AgentName = "kiro"` and an `Adapter` type with stub methods for the `adapter.Adapter` interface in `internal/adapter/adapter.go`. (Jira WHO-277)
-- [ ] T002 [P] Build a scrub script, `internal/adapter/kiro/testdata/scrub.go` (`//go:build ignore`), that copies a Kiro session directory, rewrites absolute paths to `/repo/...` and home paths to `/home/test`, replaces user and assistant `content` with `"<redacted>"`, and keeps `args`, `_meta` and snapshots. (Jira WHO-278)
-- [ ] T003 [P] Produce the fixture `internal/adapter/kiro/testdata/survey-1214/` from the 2026-12-14 `whodunit-pro` session behind the 12-line `unassisted` commit, using T002. Include the commit's staged diff as `staged.diff`. (Jira WHO-279)
-- [ ] T004 [P] Produce the fixture `internal/adapter/kiro/testdata/humanedit-1217/` from session `sess_1993af58-9a28-4212-9217-0cf4be4c9f56`, with snapshots, using T002. (Jira WHO-280)
-- [ ] T005 [P] Produce the fixture `internal/adapter/kiro/testdata/cli-v2-resume/` with a `cli/<uuid>.jsonl` + `.json` session and its `cli_<uuid>_<suffix>` copy in the app store. Record a fresh one with `kiro-cli chat --v2` then `--v3 --resume` on `qwen3-coder-next` if the 2026-12-16 ones lack a resume pair. (Jira WHO-281)
+- [X] T001 Create package `internal/adapter/kiro` with `adapter.go` declaring `AgentName = "kiro"` and an `Adapter` type with stub methods for the `adapter.Adapter` interface in `internal/adapter/adapter.go`. (Jira WHO-277)
+- [X] T002 [P] Build a scrub script, `internal/adapter/kiro/testdata/scrub.go` (`//go:build ignore`), that copies a Kiro session directory, rewrites absolute paths to `/repo/...` and home paths to `/home/test`, replaces user and assistant `content` with `"<redacted>"`, and keeps `args`, `_meta` and snapshots. (Jira WHO-278)
+- [X] T003 [P] Produce the fixture `internal/adapter/kiro/testdata/survey-1214/` from the 2026-12-14 `whodunit-pro` session behind the 12-line `unassisted` commit, using T002. Include the commit's staged diff as `staged.diff`. (Jira WHO-279)
+- [X] T004 [P] Produce the fixture `internal/adapter/kiro/testdata/humanedit-1217/` from session `sess_1993af58-9a28-4212-9217-0cf4be4c9f56`, with snapshots, using T002. (Jira WHO-280)
+- [X] T005 [P] Produce the fixture `internal/adapter/kiro/testdata/cli-v2-resume/` with a `cli/<uuid>.jsonl` + `.json` session and its `cli_<uuid>_<suffix>` copy in the app store. Record a fresh one with `kiro-cli chat --v2` then `--v3 --resume` on `qwen3-coder-next` if the 2026-12-16 ones lack a resume pair. (Jira WHO-281)
 
 ---
 
@@ -41,12 +41,12 @@ implementation tasks.
 
 **⚠️ No user story work can start until this phase is done.**
 
-- [ ] T006 Implement `SessionsRoot()` in `internal/adapter/kiro/store.go` as `adapter.ResolveRoot(AgentName, <home>/.kiro/sessions)`, with `Adapter.Root()` and `Adapter.SessionDir()` returning it (research R10). (Jira WHO-282)
-- [ ] T007 Implement app-store record decoding in `internal/adapter/kiro/app.go`: stream `messages.jsonl` lines `{id, payload, timestamp}` into typed structs for every `payload.type` listed in data-model.md § Source records. Skip unknown types and malformed lines (FR-011). (Jira WHO-283)
-- [ ] T008 Implement `session.json` decoding in `internal/adapter/kiro/app.go` for `id`, `modelId`, `autopilot`, `_meta.kiro.nonInteractive` and `workspacePaths` (data-model.md § App store). (Jira WHO-284)
-- [ ] T009 Implement `Adapter.SessionFiles(cwd)` in `internal/adapter/kiro/store.go`. It lists `*/sess_*/messages.jsonl` and `cli_*` app-store sessions, keeping those with at least one successful write whose `args.path` is under the repository. Compare paths with the agy-style `under` and `linehash.Canonical` so drive-letter case is ignored (research R1, WHO-224). (Jira WHO-285)
-- [ ] T010 Add a blank import of `internal/adapter/kiro` next to the agy import in `cmd/dun/ingest.go`, `cmd/dun/hook.go`, `internal/trailer/trailer.go`, `internal/daemon/daemon.go` and `pkg/capture/capture.go`. Register with `adapter.Register(Adapter{})` and `adapter.RegisterKeyed(AgentName, parseSince)` in `internal/adapter/kiro/adapter.go`. (Jira WHO-286)
-- [ ] T011 Update the expected agent order in `pkg/capture/capture_test.go` (`TestAgentsInDunsOrder`) and `internal/adapter/adapter_test.go` to include `kiro`. (Jira WHO-287)
+- [X] T006 Implement `SessionsRoot()` in `internal/adapter/kiro/store.go` as `adapter.ResolveRoot(AgentName, <home>/.kiro/sessions)`, with `Adapter.Root()` and `Adapter.SessionDir()` returning it (research R10). (Jira WHO-282)
+- [X] T007 Implement app-store record decoding in `internal/adapter/kiro/app.go`: stream `messages.jsonl` lines `{id, payload, timestamp}` into typed structs for every `payload.type` listed in data-model.md § Source records. Skip unknown types and malformed lines (FR-011). (Jira WHO-283)
+- [X] T008 Implement `session.json` decoding in `internal/adapter/kiro/app.go` for `id`, `modelId`, `autopilot`, `_meta.kiro.nonInteractive` and `workspacePaths` (data-model.md § App store). (Jira WHO-284)
+- [X] T009 Implement `Adapter.SessionFiles(cwd)` in `internal/adapter/kiro/store.go`. It lists `*/sess_*/messages.jsonl` and `cli_*` app-store sessions, keeping those with at least one successful write whose `args.path` is under the repository. Compare paths with the agy-style `under` and `linehash.Canonical` so drive-letter case is ignored (research R1, WHO-224). (Jira WHO-285)
+- [X] T010 Add a blank import of `internal/adapter/kiro` next to the agy import in `cmd/dun/ingest.go`, `cmd/dun/hook.go`, `internal/trailer/trailer.go`, `internal/daemon/daemon.go` and `pkg/capture/capture.go`. Register with `adapter.Register(Adapter{})` and `adapter.RegisterKeyed(AgentName, parseSince)` in `internal/adapter/kiro/adapter.go`. (Jira WHO-286)
+- [X] T011 Update the expected agent order in `pkg/capture/capture_test.go` (`TestAgentsInDunsOrder`) and `internal/adapter/adapter_test.go` to include `kiro`. (Jira WHO-287)
 
 **Checkpoint**: `go build ./...` passes, `dun` lists `kiro` as an agent, and `SessionFiles` finds the fixture sessions.
 
@@ -60,17 +60,17 @@ implementation tasks.
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] Test in `internal/adapter/kiro/app_test.go`: `fs_write` → one `Write` entry whose `LineHashes` cover every line of `text`. `str_replace` → one `Edit` entry hashing only the `newStr` lines not in `oldStr`. Covers data-model.md `journal.Entry.Tool` and `journal.Entry.LineHashes`. (Jira WHO-288)
-- [ ] T013 [P] [US1] Test in `internal/adapter/kiro/store_test.go`: a session whose workspace is checkout A but which writes into checkout B is returned for B and not for A. Include a `d:/` vs `D:\` path case. (Jira WHO-289)
-- [ ] T014 [P] [US1] Test in `internal/adapter/kiro/app_test.go`: an edit with `success: false` yields `Outcome: failed` and no line hashes (data-model.md `KiroEdit.Success`). (Jira WHO-290)
-- [ ] T015 [US1] Hook-level test in `cmd/dun/hook_kiro_test.go`, modelled on `cmd/dun/hook_intersected_test.go`. Replay `survey-1214` plus `staged.diff`, and assert the trailer `status=assisted; method=intersected; agent=kiro` with ratio covering 12 lines. (Jira WHO-291)
+- [X] T012 [P] [US1] Test in `internal/adapter/kiro/app_test.go`: `fs_write` → one `Write` entry whose `LineHashes` cover every line of `text`. `str_replace` → one `Edit` entry hashing only the `newStr` lines not in `oldStr`. Covers data-model.md `journal.Entry.Tool` and `journal.Entry.LineHashes`. (Jira WHO-288)
+- [X] T013 [P] [US1] Test in `internal/adapter/kiro/store_test.go`: a session whose workspace is checkout A but which writes into checkout B is returned for B and not for A. Include a `d:/` vs `D:\` path case. (Jira WHO-289)
+- [X] T014 [P] [US1] Test in `internal/adapter/kiro/app_test.go`: an edit with `success: false` yields `Outcome: failed` and no line hashes (data-model.md `KiroEdit.Success`). (Jira WHO-290)
+- [X] T015 [US1] Hook-level test in `cmd/dun/hook_kiro_test.go`, modelled on `cmd/dun/hook_intersected_test.go`. Replay `survey-1214` plus `staged.diff`, and assert the trailer `status=assisted; method=intersected; agent=kiro` with ratio covering 12 lines. (Jira WHO-291)
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Implement edit extraction in `internal/adapter/kiro/app.go`. Pair `tool_call` with `tool_result` by `toolCallId`, keep `fs_write` / `str_replace`, and build `KiroEdit` (data-model.md `KiroEdit.ToolCallID`, `KiroEdit.MessageID`, `KiroEdit.File`, `KiroEdit.Kind`, `KiroEdit.Produced`, `KiroEdit.Success`). (Jira WHO-292)
-- [ ] T017 [US1] Implement `parseSince(path, since, keyed)` in `internal/adapter/kiro/app.go`. Emit `journal.Entry` per data-model.md § Output: `journal.Entry`, with `Agent`, `Session`, `Event=tool_use`, `Tool`, `File`, `LinesAdded`, `LinesRemoved`, `LineHashes` via `linehash` (and the `keyed` hasher when given), and `Model` from `session.json` or the latest `agent_note`. Hash the proposal text, not snapshots (research R2). (Jira WHO-293)
-- [ ] T018 [US1] Emit non-edit tool calls (`execute_bash`, `read_file`, MCP) as `tool_use` entries without lines, with `MCPServer` from `_meta.kiro.serverName` (data-model.md `journal.Entry.MCPServer`), in `internal/adapter/kiro/app.go`. (Jira WHO-294)
-- [ ] T019 [US1] Implement `Adapter.ParseSince` delegating to `parseSince(path, since, nil)`, and filter entries by `since` on the line `timestamp`, in `internal/adapter/kiro/adapter.go`. (Jira WHO-295)
+- [X] T016 [US1] Implement edit extraction in `internal/adapter/kiro/app.go`. Pair `tool_call` with `tool_result` by `toolCallId`, keep `fs_write` / `str_replace`, and build `KiroEdit` (data-model.md `KiroEdit.ToolCallID`, `KiroEdit.MessageID`, `KiroEdit.File`, `KiroEdit.Kind`, `KiroEdit.Produced`, `KiroEdit.Success`). (Jira WHO-292)
+- [X] T017 [US1] Implement `parseSince(path, since, keyed)` in `internal/adapter/kiro/app.go`. Emit `journal.Entry` per data-model.md § Output: `journal.Entry`, with `Agent`, `Session`, `Event=tool_use`, `Tool`, `File`, `LinesAdded`, `LinesRemoved`, `LineHashes` via `linehash` (and the `keyed` hasher when given), and `Model` from `session.json` or the latest `agent_note`. Hash the proposal text, not snapshots (research R2). (Jira WHO-293)
+- [X] T018 [US1] Emit non-edit tool calls (`execute_bash`, `read_file`, MCP) as `tool_use` entries without lines, with `MCPServer` from `_meta.kiro.serverName` (data-model.md `journal.Entry.MCPServer`), in `internal/adapter/kiro/app.go`. (Jira WHO-294)
+- [X] T019 [US1] Implement `Adapter.ParseSince` delegating to `parseSince(path, since, nil)`, and filter entries by `since` on the line `timestamp`, in `internal/adapter/kiro/adapter.go`. (Jira WHO-295)
 
 **Checkpoint**: T012–T015 pass, and quickstart § 2 shows `agent=kiro` `intersected`.
 
