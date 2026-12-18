@@ -54,8 +54,12 @@ type payload struct {
 type toolArgs struct {
 	Path   string `json:"path"`
 	Text   string `json:"text"`   // fs_write
-	OldStr string `json:"oldStr"` // str_replace
-	NewStr string `json:"newStr"` // str_replace
+	OldStr string `json:"oldStr"` // str_replace, v2 write strReplace
+	NewStr string `json:"newStr"` // str_replace, v2 write strReplace
+
+	// Kiro CLI --v2 `write`, also seen in the app store's resume copies.
+	Command string `json:"command"` // create | strReplace | insert
+	Content string `json:"content"` // create, insert
 }
 
 type kiroMeta struct {
@@ -139,25 +143,37 @@ type kiroCall struct {
 // File, Kind and Produced of an edit (data-model.md KiroEdit).
 func (c kiroCall) File() string { return c.Args.Path }
 
-func (c kiroCall) isEdit() bool { return c.Name == "fs_write" || c.Name == "str_replace" }
+// isEdit covers the app's fs_write and str_replace, and the CLI --v2
+// `write` (create, strReplace, insert).
+func (c kiroCall) isEdit() bool {
+	return c.Name == "fs_write" || c.Name == "str_replace" || c.Name == "write"
+}
 
 // Kind maps a Kiro edit tool onto the journal's tool vocabulary (research R2).
 func (c kiroCall) Kind() string {
-	if c.Name == "fs_write" {
+	if c.Name == "fs_write" || (c.Name == "write" && c.Args.Command == "create") {
 		return "Write"
 	}
 	return "Edit"
 }
 
-// Produced is the text an edit put in the file: all of fs_write's text, and
-// the lines of str_replace's newStr that were not already in oldStr. Hashing
-// the proposal rather than the snapshot keeps lines a person typed during
-// review from counting as Kiro's (research R2).
+// Produced is the text an edit put in the file: all of a whole-file write,
+// an insert's content, and the lines of a replacement's newStr that were not
+// already in oldStr. Hashing the proposal rather than the snapshot keeps
+// lines a person typed during review from counting as Kiro's (research R2).
 func (c kiroCall) Produced() string {
-	if c.Name == "fs_write" {
+	switch {
+	case c.Name == "fs_write":
 		return c.Args.Text
+	case c.Name == "write" && c.Args.Command != "strReplace":
+		return c.Args.Content
 	}
 	return newLines(c.Args.OldStr, c.Args.NewStr)
+}
+
+// replaced reports whether the edit swapped oldStr for newStr.
+func (c kiroCall) replaced() bool {
+	return c.Name == "str_replace" || (c.Name == "write" && c.Args.Command == "strReplace")
 }
 
 // newLines returns the lines of b not present in a, in order.
@@ -221,17 +237,6 @@ func callsOf(recs []record, meta sessionMeta) []kiroCall {
 	return out
 }
 
-// editsOf returns the edit calls of a session.
-func editsOf(recs []record) []kiroCall {
-	var out []kiroCall
-	for _, c := range callsOf(recs, sessionMeta{}) {
-		if c.isEdit() {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
 // noteModel reads "The current model is X." from an agent_note. Kiro names
 // the model by display name there; when it is the session's own model the
 // modelId is returned instead, so one model is not counted under two names.
@@ -262,6 +267,14 @@ func noteModel(raw json.RawMessage, meta sessionMeta) string {
 //
 // keyed is the optional hasher pkg/capture passes; dun passes nil.
 func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journal.Entry, error) {
+	if isV2(path) {
+		calls, meta, err := readV2(path)
+		if err != nil {
+			return nil, nil
+		}
+		return entriesOf(calls, meta.SessionID, since, keyed, nil), nil
+	}
+
 	recs, meta, err := readSession(path)
 	if err != nil {
 		// An unreadable session yields nothing rather than failing the
@@ -272,9 +285,12 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 	if session == "" {
 		session = filepath.Base(filepath.Dir(path))
 	}
+	calls := withoutResumed(path, callsOf(recs, meta))
+	return entriesOf(calls, session, since, keyed, userModified(filepath.Dir(path), calls)), nil
+}
 
-	calls := callsOf(recs, meta)
-	modified := userModified(filepath.Dir(path), calls)
+// entriesOf builds one journal entry per tool call (data-model.md § Output).
+func entriesOf(calls []kiroCall, session string, since time.Time, keyed adapter.LineHasher, modified map[string]bool) []journal.Entry {
 	var entries []journal.Entry
 	for _, c := range calls {
 		if c.Timestamp.Before(since) {
@@ -304,7 +320,7 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 			if e.File != "" && counts(c) {
 				produced := c.Produced()
 				e.LinesAdded = countLines(produced)
-				if c.Name == "str_replace" {
+				if c.replaced() {
 					e.LinesRemoved = countLines(newLines(c.Args.NewStr, c.Args.OldStr))
 				}
 				e.HunkHash = hunkHash(e.File, produced)
@@ -314,7 +330,36 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 		}
 		entries = append(entries, e)
 	}
-	return entries, nil
+	return entries
+}
+
+// withoutResumed drops, from an app-store resume copy
+// (<root>/<hash>/cli_<uuid>_<suffix>/messages.jsonl), the calls already in
+// the CLI session it resumed (<root>/cli/<uuid>.jsonl), so they are not
+// counted twice. Calls made after the resume are new and stay (research R6).
+func withoutResumed(path string, calls []kiroCall) []kiroCall {
+	dir := filepath.Base(filepath.Dir(path))
+	rest, ok := strings.CutPrefix(dir, "cli_")
+	if !ok {
+		return calls
+	}
+	uuid, _, _ := strings.Cut(rest, "_")
+	root := filepath.Dir(filepath.Dir(filepath.Dir(path)))
+	orig, _, err := readV2(filepath.Join(root, "cli", uuid+".jsonl"))
+	if err != nil {
+		return calls // the original is gone: the copy is the only record
+	}
+	seen := map[string]bool{}
+	for _, c := range orig {
+		seen[c.ToolCallID] = true
+	}
+	var out []kiroCall
+	for _, c := range calls {
+		if !seen[c.ToolCallID] {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func countLines(s string) int {

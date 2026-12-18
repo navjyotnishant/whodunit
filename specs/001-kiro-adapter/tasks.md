@@ -129,15 +129,15 @@ implementation tasks.
 
 ### Tests for User Story 4
 
-- [ ] T033 [P] [US4] Test in `internal/adapter/kiro/v2_test.go`: `write` `command:create` → `Write`, `command:strReplace` → `Edit`, `shell` → no lines; `status: error` / `denied` → `failed` / `rejected`. (Jira WHO-309)
-- [ ] T034 [P] [US4] Test in `internal/adapter/kiro/v2_test.go`: the `cli_<uuid>_<suffix>` copy skips tool-call IDs present in `cli/<uuid>.jsonl` and keeps new ones (research R6). (Jira WHO-310)
-- [ ] T035 [P] [US4] Test in `internal/adapter/kiro/app_test.go`: a headless session (`nonInteractive: true`) honours `reject` like the app. (Jira WHO-311)
+- [X] T033 [P] [US4] Test in `internal/adapter/kiro/v2_test.go`: `write` `command:create` → `Write`, `command:strReplace` → `Edit`, `shell` → no lines; `status: error` / `denied` → `failed` / `rejected`. (Jira WHO-309)
+- [X] T034 [P] [US4] Test in `internal/adapter/kiro/v2_test.go`: the `cli_<uuid>_<suffix>` copy skips tool-call IDs present in `cli/<uuid>.jsonl` and keeps new ones (research R6). (Jira WHO-310)
+- [X] T035 [P] [US4] Test in `internal/adapter/kiro/app_test.go`: a headless session (`nonInteractive: true`) honours `reject` like the app. (Jira WHO-311)
 
 ### Implementation for User Story 4
 
-- [ ] T036 [US4] Implement the v2 parser in `internal/adapter/kiro/v2.go` for `{version, kind, data}` records, `<uuid>.json` (model, `cwd`), and `results.<id>.status` / `tool.kind.Mcp.serverName` (data-model.md § CLI `--v2` store). (Jira WHO-312)
-- [ ] T037 [US4] Extend `SessionFiles` in `internal/adapter/kiro/store.go` to list `cli/*.jsonl`, and route parsing by store in `internal/adapter/kiro/adapter.go`. (Jira WHO-313)
-- [ ] T038 [US4] Implement cross-store dedupe in `internal/adapter/kiro/app.go` for `cli_` copies (research R6). (Jira WHO-314)
+- [X] T036 [US4] Implement the v2 parser in `internal/adapter/kiro/v2.go` for `{version, kind, data}` records, `<uuid>.json` (model, `cwd`), and `results.<id>.status` / `tool.kind.Mcp.serverName` (data-model.md § CLI `--v2` store). (Jira WHO-312)
+- [X] T037 [US4] Extend `SessionFiles` in `internal/adapter/kiro/store.go` to list `cli/*.jsonl`, and route parsing by store in `internal/adapter/kiro/adapter.go`. (Jira WHO-313)
+- [X] T038 [US4] Implement cross-store dedupe in `internal/adapter/kiro/app.go` for `cli_` copies (research R6). (Jira WHO-314)
 
 **Checkpoint**: quickstart § 4 passes.
 

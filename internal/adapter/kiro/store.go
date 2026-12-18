@@ -39,8 +39,9 @@ func builtinSessionsRoot() string {
 // to. The paths it wrote do (research R1). That means reading each session;
 // there are few, and the alternative is an index whodunit would maintain.
 //
-// Resume copies (cli_<uuid>_<suffix>) live in the same store and match the
-// same glob.
+// Kiro CLI --v2 sessions are <root>/cli/<uuid>.jsonl. Resume copies of
+// them (cli_<uuid>_<suffix>) live in the app store; their duplicate calls
+// are dropped when parsed, not here.
 func SessionFiles(cwd string) ([]string, error) {
 	root := SessionsRoot()
 	if root == "" {
@@ -53,7 +54,7 @@ func SessionFiles(cwd string) ([]string, error) {
 	target = linehash.Canonical(target)
 
 	var files []string
-	for _, pattern := range []string{"*/sess_*/messages.jsonl", "*/cli_*/messages.jsonl"} {
+	for _, pattern := range []string{"*/sess_*/messages.jsonl", "*/cli_*/messages.jsonl", "cli/*.jsonl"} {
 		m, err := filepath.Glob(filepath.Join(root, pattern))
 		if err != nil {
 			return nil, err
@@ -74,12 +75,22 @@ func SessionFiles(cwd string) ([]string, error) {
 // to a file under repo. An unreadable session answers false: one bad file
 // must not hide the others.
 func writesUnder(path, repo string) bool {
-	recs, _, err := readSession(path)
-	if err != nil {
-		return false
+	var calls []kiroCall
+	if isV2(path) {
+		c, _, err := readV2(path)
+		if err != nil {
+			return false
+		}
+		calls = c
+	} else {
+		recs, meta, err := readSession(path)
+		if err != nil {
+			return false
+		}
+		calls = callsOf(recs, meta)
 	}
-	for _, e := range editsOf(recs) {
-		if e.Success && under(linehash.Canonical(e.File()), repo) {
+	for _, e := range calls {
+		if e.isEdit() && e.Success && under(linehash.Canonical(e.File()), repo) {
 			return true
 		}
 	}

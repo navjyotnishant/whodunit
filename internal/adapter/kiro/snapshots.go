@@ -109,10 +109,14 @@ func userModified(sessionDir string, calls []kiroCall) map[string]bool {
 			continue
 		}
 		changed := false
-		if c.Name == "fs_write" {
-			changed = mod != c.Args.Text
+		if c.Kind() == "Write" {
+			changed = mod != c.Produced()
 		} else {
-			changed = !strings.Contains(mod, c.Args.NewStr)
+			inserted := c.Args.NewStr
+			if !c.replaced() {
+				inserted = c.Args.Content
+			}
+			changed = !strings.Contains(mod, inserted)
 		}
 		for _, next := range applied[i+1:] {
 			if next.File() != c.File() {
