@@ -84,16 +84,16 @@ implementation tasks.
 
 ### Tests for User Story 2
 
-- [ ] T020 [P] [US2] Test in `internal/adapter/kiro/undo_test.go`: `interaction_resolved` `reject` for a `pending_interaction` whose `_meta.kiro.files[].toolCallId` names the edit gives `Outcome: rejected` and no hashes. (Jira WHO-296)
-- [ ] T021 [P] [US2] Test in `internal/adapter/kiro/undo_test.go`: a `tool_revert` naming an edit's `toolCallId` gives `Outcome: accepted`, with no hashes. (Jira WHO-297)
-- [ ] T022 [P] [US2] Test in `internal/adapter/kiro/undo_test.go`: a `checkpoint_revert` tombstone drops hashes for edits at or after `effectiveFromMessageId`, while edits after the tombstone line keep theirs. (Jira WHO-298)
-- [ ] T023 [P] [US2] Test in `internal/adapter/kiro/undo_test.go`: with `autopilot: true` and no review, a successful write gives `Outcome: unknown` (research R4). (Jira WHO-299)
+- [X] T020 [P] [US2] Test in `internal/adapter/kiro/undo_test.go`: `interaction_resolved` `reject` for a `pending_interaction` whose `_meta.kiro.files[].toolCallId` names the edit gives `Outcome: rejected` and no hashes. (Jira WHO-296)
+- [X] T021 [P] [US2] Test in `internal/adapter/kiro/undo_test.go`: a `tool_revert` naming an edit's `toolCallId` gives `Outcome: accepted`, with no hashes. (Jira WHO-297)
+- [X] T022 [P] [US2] Test in `internal/adapter/kiro/undo_test.go`: a `checkpoint_revert` tombstone drops hashes for edits at or after `effectiveFromMessageId`, while edits after the tombstone line keep theirs. (Jira WHO-298)
+- [X] T023 [P] [US2] Test in `internal/adapter/kiro/undo_test.go`: with `autopilot: true` and no review, a successful write gives `Outcome: unknown` (research R4). (Jira WHO-299)
 
 ### Implementation for User Story 2
 
-- [ ] T024 [US2] Implement review linking in `internal/adapter/kiro/undo.go`. Map each `pending_interaction`'s `files[].toolCallId` to its `interaction_resolved.selectedOption`, and set `KiroEdit.Review` (data-model.md `KiroEdit.Review`). (Jira WHO-300)
-- [ ] T025 [US2] Implement revert and restore in `internal/adapter/kiro/undo.go`. Set `KiroEdit.Reverted` from `tool_revert`, and `KiroEdit.Restored` from `checkpoint_revert` by message order (data-model.md `KiroEdit.Reverted`, `KiroEdit.Restored`). (Jira WHO-301)
-- [ ] T026 [US2] Apply the state transitions in data-model.md § KiroEdit to `Outcome` and `LineHashes` in `internal/adapter/kiro/app.go`, using outcome strings from contracts/trailer-and-journal.md § Outcome values. (Jira WHO-302)
+- [X] T024 [US2] Implement review linking in `internal/adapter/kiro/undo.go`. Map each `pending_interaction`'s `files[].toolCallId` to its `interaction_resolved.selectedOption`, and set `KiroEdit.Review` (data-model.md `KiroEdit.Review`). (Jira WHO-300)
+- [X] T025 [US2] Implement revert and restore in `internal/adapter/kiro/undo.go`. Set `KiroEdit.Reverted` from `tool_revert`, and `KiroEdit.Restored` from `checkpoint_revert` by message order (data-model.md `KiroEdit.Reverted`, `KiroEdit.Restored`). (Jira WHO-301)
+- [X] T026 [US2] Apply the state transitions in data-model.md § KiroEdit to `Outcome` and `LineHashes` in `internal/adapter/kiro/app.go`, using outcome strings from contracts/trailer-and-journal.md § Outcome values. (Jira WHO-302)
 
 **Checkpoint**: quickstart § 3's outcome and hash columns match.
 

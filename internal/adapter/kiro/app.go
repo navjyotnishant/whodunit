@@ -129,6 +129,9 @@ type kiroCall struct {
 
 	HasResult  bool
 	Success    bool
+	Review     string // selectedOption of the review that covered it
+	Reverted   bool   // "Revert changes"
+	Restored   bool   // undone by a checkpoint Restore
 	MCPServer  string
 	Checkpoint struct{ Original, Modified string }
 }
@@ -182,6 +185,8 @@ func callsOf(recs []record, meta sessionMeta) []kiroCall {
 		}
 	}
 
+	reviews := reviewsOf(recs)
+	reverted, restored := undoneOf(recs)
 	model := meta.ModelID
 	var out []kiroCall
 	for _, r := range recs {
@@ -199,6 +204,9 @@ func callsOf(recs []record, meta sessionMeta) []kiroCall {
 				Name:       p.ToolName,
 				Args:       p.Args,
 				Model:      model,
+				Review:     reviews[p.ToolCallID],
+				Reverted:   reverted[p.ToolCallID],
+				Restored:   restored[p.ToolCallID],
 			}
 			if res, ok := results[p.ToolCallID]; ok {
 				c.HasResult = true
@@ -285,9 +293,10 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 			if c.File() != "" {
 				e.File = linehash.Canonical(c.File())
 			}
-			// A failed write never reached the file: no lines, so its text
-			// cannot be attributed to code that does not exist.
-			if e.File != "" && e.Outcome != "failed" {
+			// Lines only for a write that applied and was not undone: a
+			// rejected or failed one never reached the file, and a reverted
+			// or restored one left it.
+			if e.File != "" && counts(c) {
 				produced := c.Produced()
 				e.LinesAdded = countLines(produced)
 				if c.Name == "str_replace" {
@@ -301,16 +310,6 @@ func parseSince(path string, since time.Time, keyed adapter.LineHasher) ([]journ
 		entries = append(entries, e)
 	}
 	return entries, nil
-}
-
-// outcomeOf maps a call's result onto the journal's outcome vocabulary
-// (NAV-54). No result, or a successful one with no recorded review, is
-// unknown rather than accepted: no human decision was recorded (FR-006).
-func outcomeOf(c kiroCall) string {
-	if c.HasResult && !c.Success {
-		return "failed"
-	}
-	return "unknown"
 }
 
 func countLines(s string) int {
