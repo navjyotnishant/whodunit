@@ -250,7 +250,7 @@ func WriteProgress(db *Store, p Payload, onRow func(done, total int)) (Counts, e
 			s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens,
 			s.ReasoningTokens, s.DurationMS, s.TimeToFirstTokenMS,
 			nullString(s.Effort), nullString(s.PermissionMode), nullString(s.Model),
-			s.Compactions); err != nil {
+			s.Compactions, s.Credits); err != nil {
 			return counts, fmt.Errorf("write session: %w", err)
 		}
 		counts.Sessions++
@@ -422,8 +422,8 @@ func upsertSession(mysql bool) string {
 		 user_messages, agent_messages, tool_calls, distinct_tools, mcp_calls, synced_at,
 		 input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
 		 reasoning_tokens, duration_ms, time_to_first_token_ms,
-		 effort, permission_mode, model, compactions)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		 effort, permission_mode, model, compactions, credits)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	if mysql {
 		return cols + ` ON DUPLICATE KEY UPDATE
 			contributor=VALUES(contributor),
@@ -441,7 +441,8 @@ func upsertSession(mysql bool) string {
 			effort=COALESCE(VALUES(effort), effort),
 			permission_mode=COALESCE(VALUES(permission_mode), permission_mode),
 			model=COALESCE(VALUES(model), model),
-			compactions=COALESCE(VALUES(compactions), compactions)`
+			compactions=COALESCE(VALUES(compactions), compactions),
+			credits=COALESCE(VALUES(credits), credits)`
 	}
 	return cols + ` ON CONFLICT(repo_id, session) DO UPDATE SET
 		contributor=excluded.contributor,
@@ -459,7 +460,8 @@ func upsertSession(mysql bool) string {
 		effort=COALESCE(excluded.effort, whodunit_sessions.effort),
 		permission_mode=COALESCE(excluded.permission_mode, whodunit_sessions.permission_mode),
 		model=COALESCE(excluded.model, whodunit_sessions.model),
-		compactions=COALESCE(excluded.compactions, whodunit_sessions.compactions)`
+		compactions=COALESCE(excluded.compactions, whodunit_sessions.compactions),
+		credits=COALESCE(excluded.credits, whodunit_sessions.credits)`
 }
 
 // nanosOrNil keeps an absent timestamp NULL rather than storing 0, which

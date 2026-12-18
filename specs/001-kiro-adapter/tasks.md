@@ -151,16 +151,16 @@ implementation tasks.
 
 ### Tests for User Story 5
 
-- [ ] T039 [P] [US5] Test in `internal/adapter/kiro/activity_test.go`: turns with 0.02, 0.04 and 0.05 credits → `Credits` 0.11; token fields nil; `DurationMS` is the Σ of `elapsedTime`; `PermissionMode` is `autopilot` / `supervised` / `headless` (data-model.md `journal.Session.Credits`, `journal.Session.PermissionMode`). (Jira WHO-315)
-- [ ] T040 [P] [US5] Migration test in `internal/journal/migrations_test.go`: `sessions.credits` exists, is nullable, and survives the COALESCE upsert (contracts/lake-schema.md). (Jira WHO-316)
-- [ ] T041 [P] [US5] Migration and sync test in `internal/sidecar/migrations_test.go` and `internal/sidecar/session_measurements_test.go`: `whodunit_sessions.credits DOUBLE` is created and synced. NULL for agents without credits. (Jira WHO-317)
+- [X] T039 [P] [US5] Test in `internal/adapter/kiro/activity_test.go`: turns with 0.02, 0.04 and 0.05 credits → `Credits` 0.11; token fields nil; `DurationMS` is the Σ of `elapsedTime`; `PermissionMode` is `autopilot` / `supervised` / `headless` (data-model.md `journal.Session.Credits`, `journal.Session.PermissionMode`). (Jira WHO-315)
+- [X] T040 [P] [US5] Migration test in `internal/journal/migrations_test.go`: `sessions.credits` exists, is nullable, and survives the COALESCE upsert (contracts/lake-schema.md). (Jira WHO-316)
+- [X] T041 [P] [US5] Migration and sync test in `internal/sidecar/migrations_test.go` and `internal/sidecar/session_measurements_test.go`: `whodunit_sessions.credits DOUBLE` is created and synced. NULL for agents without credits. (Jira WHO-317)
 
 ### Implementation for User Story 5
 
-- [ ] T042 [US5] Add `Credits *float64` to `journal.Session`, the `ALTER TABLE sessions ADD COLUMN credits REAL` migration, and the upsert and select columns in `internal/journal/journal.go` (contracts/lake-schema.md § Local journal). (Jira WHO-318)
-- [ ] T043 [US5] Add the `credits DOUBLE` column to `CREATE TABLE whodunit_sessions` and to the migration list in `internal/sidecar/schema.go`, and send it in `internal/sidecar/sync.go` (contracts/lake-schema.md § Lake). (Jira WHO-319)
-- [ ] T044 [US5] Implement `ParseSessionActivity` in `internal/adapter/kiro/activity.go`: message and tool counts, `MCPCalls`, `DurationMS`, `Model`, `PermissionMode`, and `Credits` summed where `unit == "credit"` (nil for v2) (data-model.md § Output: `journal.Session`). (Jira WHO-320)
-- [ ] T045 [US5] Add a "Kiro credits" panel to `deploy/devlake/dashboards/whodunit-cost.json` and `deploy/devlake/dashboards/whodunit-cost-board.json` (and their `dashboards-import` copies), reading `whodunit_sessions.credits`. Never sum it with tokens. Check the panel against the Grafana traps in the global notes (variable `label : value`, x-column type). (Jira WHO-321)
+- [X] T042 [US5] Add `Credits *float64` to `journal.Session`, the `ALTER TABLE sessions ADD COLUMN credits REAL` migration, and the upsert and select columns in `internal/journal/journal.go` (contracts/lake-schema.md § Local journal). (Jira WHO-318)
+- [X] T043 [US5] Add the `credits DOUBLE` column to `CREATE TABLE whodunit_sessions` and to the migration list in `internal/sidecar/schema.go`, and send it in `internal/sidecar/sync.go` (contracts/lake-schema.md § Lake). (Jira WHO-319)
+- [X] T044 [US5] Implement `ParseSessionActivity` in `internal/adapter/kiro/activity.go`: message and tool counts, `MCPCalls`, `DurationMS`, `Model`, `PermissionMode`, and `Credits` summed where `unit == "credit"` (nil for v2) (data-model.md § Output: `journal.Session`). (Jira WHO-320)
+- [X] T045 [US5] Add a "Kiro credits" panel to `deploy/devlake/dashboards/whodunit-cost.json` and `deploy/devlake/dashboards/whodunit-cost-board.json` (and their `dashboards-import` copies), reading `whodunit_sessions.credits`. Never sum it with tokens. Check the panel against the Grafana traps in the global notes (variable `label : value`, x-column type). (Jira WHO-321)
 
 **Checkpoint**: quickstart § 5 passes against a local test lake.
 

@@ -46,11 +46,8 @@ func (Adapter) ParseSince(path string, since time.Time) ([]journal.Entry, error)
 	return parseSince(path, since, nil)
 }
 
-// ParseSessionActivity is not implemented yet (User Story 5). Returning
-// nothing rather than zeros keeps a missing measurement from reading as a
-// real zero (NAV-21).
-func (Adapter) ParseSessionActivity(string, time.Time) ([]journal.Session, error) {
-	return nil, nil
+func (Adapter) ParseSessionActivity(path string, since time.Time) ([]journal.Session, error) {
+	return parseSessionActivity(path, since)
 }
 
 func init() {

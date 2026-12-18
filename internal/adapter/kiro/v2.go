@@ -21,6 +21,7 @@ type v2Meta struct {
 	SessionID    string    `json:"session_id"`
 	Cwd          string    `json:"cwd"`
 	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 	SessionState struct {
 		RTSModelState struct {
 			ModelInfo struct {
@@ -28,6 +29,9 @@ type v2Meta struct {
 			} `json:"model_info"`
 		} `json:"rts_model_state"`
 	} `json:"session_state"`
+
+	// Counted while reading; message text is never kept.
+	prompts, replies int
 }
 
 // v2Line is one {version, kind, data} record.
@@ -100,10 +104,12 @@ func readV2(path string) ([]kiroCall, v2Meta, error) {
 		}
 		switch l.Kind {
 		case "Prompt":
+			meta.prompts++
 			if l.Data.Meta.Timestamp > 0 {
 				ts = time.Unix(l.Data.Meta.Timestamp, 0).UTC()
 			}
 		case "AssistantMessage":
+			meta.replies++
 			for _, c := range l.Data.Content {
 				var u v2ToolUse
 				if c.Kind != "toolUse" || json.Unmarshal(c.Data, &u) != nil {

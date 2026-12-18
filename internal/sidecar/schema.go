@@ -334,6 +334,7 @@ CREATE TABLE IF NOT EXISTS whodunit_sessions (
 	permission_mode        VARCHAR(32),
 	model                  VARCHAR(64),
 	compactions            BIGINT,
+	credits                DOUBLE,
 
 	PRIMARY KEY (repo_id, session)
 );
@@ -470,6 +471,11 @@ var Migrations = []string{
 	// NAV-106. Compactions per session — NULL for agy, which has no
 	// equivalent signal.
 	`ALTER TABLE whodunit_sessions ADD COLUMN compactions BIGINT`,
+
+	// WHO-223. Kiro's usage in credits, the session total. Its own column so
+	// no panel can add it to a token count; NULL for every agent that
+	// reports tokens instead, and for Kiro CLI --v2.
+	`ALTER TABLE whodunit_sessions ADD COLUMN credits DOUBLE`,
 
 	// WHO-126. The window a baseline actually measured.
 	//

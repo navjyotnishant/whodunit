@@ -265,6 +265,7 @@ CREATE TABLE IF NOT EXISTS whodunit_sessions (
 	permission_mode        VARCHAR(32),
 	model                  VARCHAR(64),
 	compactions            BIGINT,
+	credits                DOUBLE,
 
 	PRIMARY KEY (repo_id, session)
 );
@@ -344,6 +345,7 @@ ALTER TABLE whodunit_sessions ADD COLUMN effort VARCHAR(16)
 ALTER TABLE whodunit_sessions ADD COLUMN permission_mode VARCHAR(32)
 ALTER TABLE whodunit_sessions ADD COLUMN model VARCHAR(64)
 ALTER TABLE whodunit_sessions ADD COLUMN compactions BIGINT
+ALTER TABLE whodunit_sessions ADD COLUMN credits DOUBLE
 ALTER TABLE whodunit_baselines ADD COLUMN window_since BIGINT
 ALTER TABLE whodunit_baselines ADD COLUMN window_until BIGINT
 ALTER TABLE whodunit_commits ADD COLUMN reason VARCHAR(32)
@@ -417,8 +419,8 @@ INSERT INTO whodunit_sessions
 		 user_messages, agent_messages, tool_calls, distinct_tools, mcp_calls, synced_at,
 		 input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
 		 reasoning_tokens, duration_ms, time_to_first_token_ms,
-		 effort, permission_mode, model, compactions)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo_id, session) DO UPDATE SET
+		 effort, permission_mode, model, compactions, credits)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(repo_id, session) DO UPDATE SET
 		contributor=excluded.contributor,
 		last_seen=excluded.last_seen, user_messages=excluded.user_messages,
 		agent_messages=excluded.agent_messages, tool_calls=excluded.tool_calls,
@@ -434,15 +436,16 @@ INSERT INTO whodunit_sessions
 		effort=COALESCE(excluded.effort, whodunit_sessions.effort),
 		permission_mode=COALESCE(excluded.permission_mode, whodunit_sessions.permission_mode),
 		model=COALESCE(excluded.model, whodunit_sessions.model),
-		compactions=COALESCE(excluded.compactions, whodunit_sessions.compactions)
+		compactions=COALESCE(excluded.compactions, whodunit_sessions.compactions),
+		credits=COALESCE(excluded.credits, whodunit_sessions.credits)
 == upsertSession(mysql=true)
 INSERT INTO whodunit_sessions
 		(repo_id, contributor, session, agent, agent_version, first_seen, last_seen,
 		 user_messages, agent_messages, tool_calls, distinct_tools, mcp_calls, synced_at,
 		 input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
 		 reasoning_tokens, duration_ms, time_to_first_token_ms,
-		 effort, permission_mode, model, compactions)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE
+		 effort, permission_mode, model, compactions, credits)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE
 			contributor=VALUES(contributor),
 			last_seen=VALUES(last_seen), user_messages=VALUES(user_messages),
 			agent_messages=VALUES(agent_messages), tool_calls=VALUES(tool_calls),
@@ -458,7 +461,8 @@ INSERT INTO whodunit_sessions
 			effort=COALESCE(VALUES(effort), effort),
 			permission_mode=COALESCE(VALUES(permission_mode), permission_mode),
 			model=COALESCE(VALUES(model), model),
-			compactions=COALESCE(VALUES(compactions), compactions)
+			compactions=COALESCE(VALUES(compactions), compactions),
+			credits=COALESCE(VALUES(credits), credits)
 == upsertBaseline(mysql=false)
 INSERT INTO whodunit_baselines
 		(repo_id, captured_at, window_days, head_sha, schema_version,

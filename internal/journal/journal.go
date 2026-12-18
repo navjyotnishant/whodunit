@@ -184,6 +184,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 	permission_mode        TEXT,
 	model                  TEXT,
 	compactions            INTEGER,
+	credits                REAL,
 
 	changed_at             INTEGER NOT NULL DEFAULT 0,
 
@@ -286,6 +287,11 @@ var migrations = []string{
 	`ALTER TABLE agent_lines ADD COLUMN added_at INTEGER NOT NULL DEFAULT 0`,
 	`CREATE INDEX IF NOT EXISTS idx_entries_repo_changed ON entries(repo_id, changed_at)`,
 	`CREATE INDEX IF NOT EXISTS idx_agent_lines_repo_added ON agent_lines(repo_id, added_at)`,
+
+	// WHO-223. Kiro reports usage in credits, not tokens. Its own column so
+	// it can never be summed with a token count; NULL for every agent that
+	// does not report credits.
+	`ALTER TABLE sessions ADD COLUMN credits REAL`,
 }
 
 // DBPath returns the journal database location inside the given data
@@ -446,6 +452,12 @@ type Session struct {
 	// different claim from "this agent cannot tell us" (NAV-21).
 	Compactions *int64
 
+	// Credits is the session's usage in Kiro credits (WHO-223), the sum of
+	// what each turn reports. Its own measure, never converted to or added
+	// to tokens: nil for every agent that reports tokens instead, and for
+	// Kiro CLI --v2 sessions, which report neither.
+	Credits *float64
+
 	// The model that produced the session. A session can change model
 	// part-way through; this records the last one seen, which is what the
 	// turn that finished the work used.
@@ -482,8 +494,8 @@ func (w *Writer) UpsertSession(s Session) error {
 		   user_messages, agent_messages, tool_calls, distinct_tools, mcp_calls,
 		   input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
 		   reasoning_tokens, duration_ms, time_to_first_token_ms,
-		   effort, permission_mode, model, compactions, changed_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		   effort, permission_mode, model, compactions, credits, changed_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(repo_id, session) DO UPDATE SET
 		   agent_version=excluded.agent_version, last_seen=excluded.last_seen,
 		   user_messages=excluded.user_messages, agent_messages=excluded.agent_messages,
@@ -500,6 +512,7 @@ func (w *Writer) UpsertSession(s Session) error {
 		   permission_mode=COALESCE(excluded.permission_mode, sessions.permission_mode),
 		   model=COALESCE(excluded.model, sessions.model),
 		   compactions=COALESCE(excluded.compactions, sessions.compactions),
+		   credits=COALESCE(excluded.credits, sessions.credits),
 		   changed_at=excluded.changed_at
 		 WHERE sessions.agent_version IS NOT excluded.agent_version
 		    OR sessions.last_seen IS NOT excluded.last_seen
@@ -518,14 +531,15 @@ func (w *Writer) UpsertSession(s Session) error {
 		    OR sessions.effort IS NOT COALESCE(excluded.effort, sessions.effort)
 		    OR sessions.permission_mode IS NOT COALESCE(excluded.permission_mode, sessions.permission_mode)
 		    OR sessions.model IS NOT COALESCE(excluded.model, sessions.model)
-		    OR sessions.compactions IS NOT COALESCE(excluded.compactions, sessions.compactions)`,
+		    OR sessions.compactions IS NOT COALESCE(excluded.compactions, sessions.compactions)
+		    OR sessions.credits IS NOT COALESCE(excluded.credits, sessions.credits)`,
 		w.repoID, s.Session, s.Agent, s.AgentVersion,
 		s.FirstSeen.UnixNano(), s.LastSeen.UnixNano(),
 		s.UserMessages, s.AgentMessages, s.ToolCalls, s.DistinctTools, s.MCPCalls,
 		s.InputTokens, s.OutputTokens, s.CacheReadTokens, s.CacheWriteTokens,
 		s.ReasoningTokens, s.DurationMS, s.TimeToFirstTokenMS,
 		nullString(s.Effort), nullString(s.PermissionMode), nullString(s.Model),
-		s.Compactions, time.Now().UnixNano())
+		s.Compactions, s.Credits, time.Now().UnixNano())
 	if err != nil {
 		return fmt.Errorf("journal: upsert session: %w", err)
 	}
@@ -569,7 +583,7 @@ func ReadSessionsChangedSince(dataDir, repoID string, since time.Time) ([]Sessio
 		        user_messages, agent_messages, tool_calls, distinct_tools, mcp_calls,
 		        input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
 		        reasoning_tokens, duration_ms, time_to_first_token_ms,
-		        effort, permission_mode, model, compactions
+		        effort, permission_mode, model, compactions, credits
 		 FROM sessions WHERE repo_id = ? AND changed_at >= ? ORDER BY first_seen`,
 		repoID, sinceNanos(since))
 	if err != nil {
@@ -589,11 +603,12 @@ func ReadSessionsChangedSince(dataDir, repoID string, since time.Time) ([]Sessio
 		// the last step after being preserved everywhere else (NAV-21).
 		var in, outTok, cacheR, cacheW, reasoning, dur, ttft, compactions sql.NullInt64
 		var effort, permission, model sql.NullString
+		var credits sql.NullFloat64
 
 		if err := rows.Scan(&s.Session, &s.Agent, &s.AgentVersion, &first, &last,
 			&s.UserMessages, &s.AgentMessages, &s.ToolCalls, &s.DistinctTools, &s.MCPCalls,
 			&in, &outTok, &cacheR, &cacheW, &reasoning, &dur, &ttft,
-			&effort, &permission, &model, &compactions); err != nil {
+			&effort, &permission, &model, &compactions, &credits); err != nil {
 			return nil, fmt.Errorf("journal: scan session: %w", err)
 		}
 		s.FirstSeen = time.Unix(0, first).UTC()
@@ -607,6 +622,9 @@ func ReadSessionsChangedSince(dataDir, repoID string, since time.Time) ([]Sessio
 		s.DurationMS = nullInt(dur)
 		s.TimeToFirstTokenMS = nullInt(ttft)
 		s.Compactions = nullInt(compactions)
+		if credits.Valid {
+			s.Credits = &credits.Float64
+		}
 		s.Effort = effort.String
 		s.PermissionMode = permission.String
 		s.Model = model.String

@@ -1,7 +1,7 @@
 {
-  "source_sha256": "b16852cd0f93da45513784fc4ff38ac2964ff45ee23540d47389c00b351ac467",
+  "source_sha256": "068ed4d8b42e83f001ec4d1aedad346a6f75d94a24cafa3cf34abe7ea625c33a",
   "dashboard_count": 19,
-  "metric_count": 279,
+  "metric_count": 281,
   "metrics": [
     {
       "id": "adoption-rollout-coverage",
@@ -4203,6 +4203,56 @@
       ]
     },
     {
+      "id": "cost-efficiency-per-model-kiro-credits",
+      "dashboard": "Cost & Efficiency — Per model",
+      "title": "Kiro credits",
+      "description": "Kiro reports usage in **credits**, not tokens: the sum of what each Kiro app turn reported (`usage_summary`). Kept in its own column and never added to the token tiles above, because a credit is not a token and the two cannot be summed.\n\nEmpty for every other agent, and for Kiro CLI `--v2` sessions, which record no usage at all.",
+      "chart_type": "stat",
+      "params": [
+        "time_from",
+        "time_to",
+        "contributor",
+        "contributor"
+      ],
+      "params_schema": [
+        {
+          "name": "time_from",
+          "type": "string",
+          "required": true,
+          "format": "iso-date",
+          "example": "2026-08-11",
+          "description": "Start of the reporting window (epoch macro)."
+        },
+        {
+          "name": "time_to",
+          "type": "string",
+          "required": true,
+          "format": "iso-date",
+          "example": "2026-09-11",
+          "description": "End of the reporting window (epoch macro)."
+        },
+        {
+          "name": "contributor",
+          "type": "string",
+          "required": false,
+          "default": "__all__",
+          "description": "Filter by contributor; '__all__' (the default) matches everything.",
+          "format": "opaque-id"
+        }
+      ],
+      "sql": "SELECT ROUND(SUM(s.credits), 2) AS v FROM whodunit_sessions s LEFT JOIN whodunit_identities wi ON wi.alias = s.contributor WHERE s.first_seen BETWEEN ? * 1000000000 AND ? * 1000000000 AND s.credits IS NOT NULL AND (? = '__all__' OR COALESCE(wi.canonical, s.contributor) = ?)",
+      "sql_hash": "90e62a64221ac527",
+      "params_schema_hash": "c91f205619b26982",
+      "canonical_id": "cost-efficiency-kiro-credits",
+      "also_known_as": [
+        "cost-efficiency-kiro-credits"
+      ],
+      "dashboards": [
+        "Cost & Efficiency",
+        "Cost & Efficiency — Per model"
+      ]
+    },
+    {
       "id": "cost-efficiency-total-tokens",
       "dashboard": "Cost & Efficiency",
       "title": "Total tokens",
@@ -5115,6 +5165,56 @@
       "sql": "SELECT e.mcp_server AS metric, COUNT(*) AS value FROM whodunit_events e LEFT JOIN whodunit_identities wi ON wi.alias = e.contributor WHERE e.observed_at BETWEEN ? * 1000000000 AND ? * 1000000000 AND e.mcp_server IS NOT NULL AND (? = '__all__' OR COALESCE(wi.canonical, e.contributor) = ?) GROUP BY e.mcp_server ORDER BY COUNT(*) DESC LIMIT 15",
       "sql_hash": "957121aad817a426",
       "params_schema_hash": "c91f205619b26982"
+    },
+    {
+      "id": "cost-efficiency-kiro-credits",
+      "dashboard": "Cost & Efficiency",
+      "title": "Kiro credits",
+      "description": "Kiro reports usage in **credits**, not tokens: the sum of what each Kiro app turn reported (`usage_summary`). Kept in its own column and never added to the token tiles above, because a credit is not a token and the two cannot be summed.\n\nEmpty for every other agent, and for Kiro CLI `--v2` sessions, which record no usage at all.",
+      "chart_type": "stat",
+      "params": [
+        "time_from",
+        "time_to",
+        "contributor",
+        "contributor"
+      ],
+      "params_schema": [
+        {
+          "name": "time_from",
+          "type": "string",
+          "required": true,
+          "format": "iso-date",
+          "example": "2026-08-11",
+          "description": "Start of the reporting window (epoch macro)."
+        },
+        {
+          "name": "time_to",
+          "type": "string",
+          "required": true,
+          "format": "iso-date",
+          "example": "2026-09-11",
+          "description": "End of the reporting window (epoch macro)."
+        },
+        {
+          "name": "contributor",
+          "type": "string",
+          "required": false,
+          "default": "__all__",
+          "description": "Filter by contributor; '__all__' (the default) matches everything.",
+          "format": "opaque-id"
+        }
+      ],
+      "sql": "SELECT ROUND(SUM(s.credits), 2) AS v FROM whodunit_sessions s LEFT JOIN whodunit_identities wi ON wi.alias = s.contributor WHERE s.first_seen BETWEEN ? * 1000000000 AND ? * 1000000000 AND s.credits IS NOT NULL AND (? = '__all__' OR COALESCE(wi.canonical, s.contributor) = ?)",
+      "sql_hash": "90e62a64221ac527",
+      "params_schema_hash": "c91f205619b26982",
+      "canonical_id": "cost-efficiency-kiro-credits",
+      "also_known_as": [
+        "cost-efficiency-per-model-kiro-credits"
+      ],
+      "dashboards": [
+        "Cost & Efficiency",
+        "Cost & Efficiency — Per model"
+      ]
     },
     {
       "id": "ai-impact-on-delivery-adoption-over-time",

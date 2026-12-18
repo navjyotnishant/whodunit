@@ -46,6 +46,13 @@ type payload struct {
 	Kind                   string `json:"kind"`
 	EffectiveFromMessageID string `json:"effectiveFromMessageId"`
 
+	// usage_summary, one per turn
+	PromptTurnSummaries []struct {
+		Unit  string  `json:"unit"`
+		Usage float64 `json:"usage"`
+	} `json:"promptTurnSummaries"`
+	ElapsedTime int64 `json:"elapsedTime"`
+
 	// agent_note carries "The current model is X."; other types' content
 	// is prompt or reply text and is left as raw bytes, never read.
 	Content json.RawMessage `json:"content"`
