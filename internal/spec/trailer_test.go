@@ -302,3 +302,16 @@ func TestUninstrumentedDoesNotClaimAbsence(t *testing.T) {
 		t.Errorf("uninstrumented must say unknown rather than absent, got %q", e)
 	}
 }
+
+// Free-text values are written as tokens, so what Format writes Parse reads.
+func TestFormatMakesFreeTextATokenTheParserAccepts(t *testing.T) {
+	tr := Trailer{Status: StatusAssisted, Method: MethodIntersected, Agent: "kiro",
+		Model: "Claude Sonnet 4.5", Version: "1.7 (beta)", Extra: map[string]string{}}
+	got, err := Parse(strings.TrimPrefix(tr.Format(), TrailerKey+": "))
+	if err != nil {
+		t.Fatalf("Parse(Format()) = %v", err)
+	}
+	if got.Model != "Claude-Sonnet-4.5" || got.Version != "1.7--beta-" {
+		t.Errorf("model %q version %q", got.Model, got.Version)
+	}
+}

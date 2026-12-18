@@ -29,8 +29,9 @@ git commit …   # the staged fixture change
 git log -1 --format=%B | grep AI-Attribution
 ```
 
-Expect `status=assisted; method=intersected; agent=kiro`, with a ratio that
-covers all 12 added lines.
+Expect `status=assisted; method=intersected; agent=kiro; ratio=0.50;
+model=Claude-Sonnet-4.5`. Kiro wrote 6 of the 12 added lines; the rest are
+blank lines, closing braces and a line a shell command appended.
 
 ## 3. Undo and human edits (User Stories 2–3, SC-002)
 
@@ -60,6 +61,10 @@ dun ingest && dun journal show | grep -c '"agent":"kiro"'
 The count must equal the number of tool calls in the v2 session plus the
 calls made only after the resume.
 
+With the recorded fixture the count is 0: every write in it was refused, so
+the session names no repository and `dun ingest` reads no file. The dedupe
+is covered by `TestCLIResumeFixture` and `TestResumeCopyCountedOnce`.
+
 ## 5. Credits reach the lake (User Story 5)
 
 Run `dun sync` against a local test lake, as in the existing sidecar tests,
@@ -76,3 +81,6 @@ Expect `credits` to be non-NULL and `input_tokens` to be NULL.
 Truncate a fixture `messages.jsonl` mid-line, then run `dun ingest`. Expect
 no error, fewer entries, and a commit with no remaining Kiro evidence stamped
 `undetermined`, not `unassisted`.
+
+Run the hooks with this branch's `dun` first on `PATH`: the installed hook
+calls `dun` from `PATH`, and an older release has no Kiro adapter.

@@ -23,7 +23,7 @@ privacy classification and the two fields we were ignoring — see
 | [`agy` (Antigravity CLI)](#agy-antigravity-cli) | `intersected` | Shipped |
 | [Claude Desktop (Cowork)](#claude-desktop-cowork) | `intersected` local, `declared` cloud | Shipped (local), opt-in |
 | [Desktop Commander](#claude-desktop-cowork) | `intersected` | Shipped, opt-in |
-| [Kiro](#kiro) (app and CLI) | `intersected` | Reachable — format verified, adapter not built (WHO-223) |
+| [Kiro](#kiro) (app and CLI) | `intersected` | Shipped |
 | [Cursor](#cursor) | `intersected` | Reachable — format verified, adapter not built |
 | [GitHub Copilot](#github-copilot) | `intersected` | Reachable — format verified, adapter not built |
 | [Antigravity IDE](#antigravity-ide) | `inferred` | Bodies encrypted |
@@ -38,17 +38,16 @@ promise: an adapter still has to earn it.
 
 ## Buildable today
 
-These three record the text the agent produced, so a line hash computed from
+These four record the text the agent produced, so a line hash computed from
 the transcript can be matched against what was actually staged. That is what
 `intersected` means, and it is the only level that proves the agent's output
 survived to the commit.
 
-Kiro is in the table for comparison: it records the same kind of text, but
-its adapter is not built yet ([Kiro](#kiro)). The Kiro column is the app and
-Kiro CLI's default engine, which write the same files; CLI's `--v2` engine
-writes a second format, described in that section.
+The Kiro column is the app and Kiro CLI's default engine, which write the
+same files; CLI's `--v2` engine writes a second format, described in
+[Kiro CLI](#kiro-cli). The adapter reads both.
 
-| | Claude Code | Codex CLI | `agy` | Kiro *(not built)* |
+| | Claude Code | Codex CLI | `agy` | Kiro |
 |---|---|---|---|---|
 | Store | `~/.claude/projects/<slug>/*.jsonl` | `~/.codex/sessions/Y/M/D/rollout-*.jsonl` | `~/.gemini/antigravity-cli/conversations/<uuid>.db` | `~/.kiro/sessions/<hash>/sess_<uuid>/messages.jsonl` |
 | Format | JSONL, append-only | JSONL, append-only | SQLite + protobuf blobs | JSONL `{id, payload, timestamp}` + `session.json` |
@@ -333,8 +332,30 @@ Not verified: Windows and Linux store locations, and whether Cowork's
 
 ### Kiro
 
-Not built yet (WHO-223). Surveyed on macOS on 2026-12-14: 16 sessions from
-one day of work, model `minimax-m2.5`.
+Shipped: [`internal/adapter/kiro`](../../internal/adapter/kiro) (WHO-223).
+On by default. Override the store with `WHODUNIT_KIRO_PATH`.
+
+What it reads:
+
+- **Lines**: `fs_write` hashes the whole `text`; `str_replace` hashes only
+  the `newStr` lines that were not already in `oldStr`. The `--v2` `write`
+  tool's `create`, `insert` and `strReplace` are read the same way.
+- **Outcome**: a review that answered `reject` wins; otherwise
+  `success: false` is `failed`, an accepted and successful call is
+  `accepted`, and anything else is `unknown`. Lines count only when accepted
+  or unknown, and only if the call was not reverted (`tool_revert`) or
+  restored away (`checkpoint_revert`).
+- **Human edited**: from the review snapshots (see
+  [Human edits and undo](#human-edits-and-undo-kiro-app)).
+- **Model**: the per-turn `agent_note`, falling back to `session.json`.
+- **Usage**: credits and elapsed time per session (see below).
+
+Known limits: the `--v2` engine records no credits, duration or permission
+mode; a `denied` status from `--v2` is mapped to rejected but has not been
+seen in a real session; Windows paths are not verified.
+
+Surveyed on macOS on 2026-12-14: 16 sessions from one day of work, model
+`minimax-m2.5`.
 
 Store: `~/.kiro/sessions/<workspace-hash>/sess_<uuid>/`, one directory per
 session, holding `session.json` (`id`, `title`, `workspacePaths`,
@@ -374,15 +395,19 @@ a separate clone). An adapter must match a session to a repository by the
 Measured on that machine: Kiro made two `str_replace` edits to one Go file,
 5 and 162 new lines, all accepted with `success: true`, and every one of the
 167 lines is still in the file. The commit that shipped them (185 lines
-added) landed as `status=undetermined`, because no adapter reads Kiro. A clean
+added) landed as `status=undetermined`, because no adapter read Kiro then. A clean
 re-run in the `whodunit-pro` checkout itself was worse: a commit whose 12
 added lines all came from Kiro's `fs_write` and `str_replace` landed as
-`status=unassisted`, a false negative rather than an unknown. That is the
-gap WHO-223 closes.
+`status=unassisted`, a false negative rather than an unknown. With the
+adapter, that commit comes out `assisted`, `intersected`, `agent=kiro`,
+ratio 0.50 (6 of 12 lines: the other 6 are blank lines, closing braces and a
+line a shell command appended).
 
 Usage is reported in **credits**, not tokens: `usage_summary` gives a
-credit amount and `elapsedTime` per turn. Token, cache and reasoning columns
-would stay `NULL` for Kiro, as they do for `agy`, rather than reading as
+credit amount and `elapsedTime` per turn. Credits go to their own `credits`
+column (journal and lake) and are never added to token counts; the cost
+dashboards show them in a "Kiro credits" panel. Token, cache and reasoning
+columns stay `NULL` for Kiro, as they do for `agy`, rather than reading as
 zero.
 
 #### Human edits and undo (Kiro app)
@@ -446,8 +471,8 @@ both. `--effort high` was not saved by either engine.
 **Duplicates.** `kiro-cli chat --v3 --resume` on a directory whose latest
 session is a `--v2` one copies that session into the app's store as
 `sess` directory `cli_<v2-uuid>_<suffix>`, with the same tool-call IDs. The
-adapter must count an edit once by `toolCallId` across both stores, or every
-resumed session doubles its lines.
+adapter counts an edit once by `toolCallId` across both stores; otherwise
+every resumed session would double its lines.
 
 Not observable headless: whether a human edited the output (CLI has no
 editor) and context compaction — `/compact` sent with `--no-interactive` is

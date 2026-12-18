@@ -245,7 +245,7 @@ for the full example.
 
 ## How attribution is determined
 
-Seven agents are attributed today. Five have a transcript adapter, each
+Eight agents are attributed today. Six have a transcript adapter, each
 reading records the agent already writes for its own purposes — whodunit
 only reads them. Two of those, Claude Desktop and Desktop Commander, are
 off until you opt in. Two more are read from the trailer they write into the
@@ -256,6 +256,7 @@ commit themselves, which is the weakest rung the spec has:
 | **Claude Code** | `~/.claude/projects/**/*.jsonl` | `intersected` |
 | **Codex** | `~/.codex/sessions/**/*.jsonl` | `intersected` |
 | **Antigravity** (`agy`) | its local SQLite store | `intersected` |
+| **Kiro** (app and CLI) | `~/.kiro/sessions/` | `intersected` |
 | **Claude Desktop** (Cowork, local; opt-in) | `local-agent-mode-sessions/**/*.jsonl` | `intersected` |
 | **Desktop Commander** (opt-in) | `~/.claude-server-commander/tool-history.jsonl` | `intersected` |
 | **GitHub Copilot** | `Agent-Logs-Url`, `Co-authored-by: Copilot` | `declared` |
@@ -335,8 +336,9 @@ Either location can be overridden with `WHODUNIT_CLAUDE_DESKTOP_PATH` and
 agent. Windows locations are not yet verified.
 
 What each agent records differs, and whodunit does not paper over it. Only
-Codex reports per-turn timing; only Claude Code reports whether a human
-edited the agent's output; Antigravity reports no token usage at all. A
+Codex reports per-turn timing; Claude Code and Kiro report whether a human
+edited the agent's output; Antigravity reports no token usage at all, and
+Kiro reports credits instead of tokens, kept in their own column. A
 field an agent does not report is stored as absent rather than zero,
 because a zero on a cost panel reads as "this agent is free."
 
@@ -503,7 +505,7 @@ dogfooded on this repository's own history, which is where most of the bugs
 in it were found.
 
 Not built yet: an OS-level background service (today's `dun daemon run` is
-foreground-only), adapters beyond the three above, and any hosted or
+foreground-only), adapters beyond the six above, and any hosted or
 aggregated reporting.
 
 **What this tool does not claim.** It measures cost and attribution, not

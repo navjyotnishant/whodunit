@@ -330,7 +330,7 @@ func (t Trailer) Format() string {
 		fmt.Fprintf(&b, "; agent=%s", t.Agent)
 	}
 	if t.Version != "" {
-		fmt.Fprintf(&b, "; agent_version=%s", t.Version)
+		fmt.Fprintf(&b, "; agent_version=%s", tokenOf(t.Version))
 	}
 	// ratio is emitted only when it was actually computed. A method with no
 	// line-level evidence (declared, inferred) has nothing to compute it
@@ -340,7 +340,7 @@ func (t Trailer) Format() string {
 		fmt.Fprintf(&b, "; ratio=%.2f", *t.Ratio)
 	}
 	if t.Model != "" {
-		fmt.Fprintf(&b, "; model=%s", t.Model)
+		fmt.Fprintf(&b, "; model=%s", tokenOf(t.Model))
 	}
 	if t.Session != "" {
 		fmt.Fprintf(&b, "; session=%s", t.Session)
@@ -349,7 +349,7 @@ func (t Trailer) Format() string {
 		fmt.Fprintf(&b, "; changed_by=%s", t.ChangedBy)
 	}
 	for k, v := range t.Extra {
-		fmt.Fprintf(&b, "; %s=%s", k, v)
+		fmt.Fprintf(&b, "; %s=%s", k, tokenOf(v))
 	}
 	return b.String()
 }
@@ -425,6 +425,22 @@ func Parse(value string) (Trailer, error) {
 }
 
 // isToken reports whether s contains only characters legal in a trailer token value.
+// tokenOf makes a free-text value, such as a model's display name, into a
+// token Parse accepts: each other character becomes '-'. Kiro names models
+// "Claude Sonnet 4.5"; written as is, the commit-msg hook rejected the
+// trailer and the commit failed (WHO-223).
+func tokenOf(s string) string {
+	if isToken(s) {
+		return s
+	}
+	return strings.Map(func(r rune) rune {
+		if isToken(string(r)) {
+			return r
+		}
+		return '-'
+	}, s)
+}
+
 func isToken(s string) bool {
 	if s == "" {
 		return false

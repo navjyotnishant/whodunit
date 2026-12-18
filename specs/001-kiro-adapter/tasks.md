@@ -168,13 +168,13 @@ implementation tasks.
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T046 [P] Add the Kiro adapter to the compat golden `internal/adapter/testdata/compat/adapter_output.golden` and run the compat suite in `internal/adapter/compat_test.go`. (Jira WHO-322)
-- [ ] T047 [P] Robustness test in `internal/adapter/kiro/robust_test.go`: a truncated mid-line `messages.jsonl` and an unknown `payload.type` give no error and fewer entries. A commit without Kiro evidence stays `undetermined` (SC-004). (Jira WHO-323)
-- [ ] T048 [P] Benchmark in `internal/adapter/kiro/bench_test.go`: a 500-write session against `internal/adapter/claudecode/bench_test.go`'s equivalent (SC-005). (Jira WHO-324)
-- [ ] T049 [P] Update `docs/adapters/agent-support.md`: change Kiro from "not built" to "shipped", and update the matrix row and status. (Jira WHO-325)
-- [ ] T050 [P] Add Kiro to `README.md`'s supported agents and to `CHANGELOG.md` `[Unreleased]` (Added: Kiro adapter; credits column). (Jira WHO-326)
-- [ ] T051 Update the njlabs capability page in both `whodunit/docs/reference/agent-capabilities.md` and the current versioned copy. Remove "coming soon", and confirm each cell has a backing test (SC-006). (Jira WHO-327)
-- [ ] T052 Run quickstart.md §§ 1–6 end to end, and record the results in the WHO-223 tracker. (Jira WHO-328)
+- [X] T046 [P] Add the Kiro adapter to the compat golden `internal/adapter/testdata/compat/adapter_output.golden` and run the compat suite in `internal/adapter/compat_test.go`. (Jira WHO-322)
+- [X] T047 [P] Robustness test in `internal/adapter/kiro/robust_test.go`: a truncated mid-line `messages.jsonl` and an unknown `payload.type` give no error and fewer entries. A commit without Kiro evidence stays `undetermined` (SC-004). (Jira WHO-323)
+- [X] T048 [P] Benchmark in `internal/adapter/kiro/bench_test.go`: a 500-write session against `internal/adapter/claudecode/bench_test.go`'s equivalent (SC-005). (Jira WHO-324)
+- [X] T049 [P] Update `docs/adapters/agent-support.md`: change Kiro from "not built" to "shipped", and update the matrix row and status. (Jira WHO-325)
+- [X] T050 [P] Add Kiro to `README.md`'s supported agents and to `CHANGELOG.md` `[Unreleased]` (Added: Kiro adapter; credits column). (Jira WHO-326)
+- [X] T051 Update the njlabs capability page in both `whodunit/docs/reference/agent-capabilities.md` and the current versioned copy. Remove "coming soon", and confirm each cell has a backing test (SC-006). (Jira WHO-327)
+- [X] T052 Run quickstart.md §§ 1–6 end to end, and record the results in the WHO-223 tracker. (Jira WHO-328)
 
 ---
 

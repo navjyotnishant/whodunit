@@ -68,6 +68,13 @@ func TestKiroSurveyCommitIsIntersected(t *testing.T) {
 	if tr.Model != "Claude Sonnet 4.5" {
 		t.Errorf("model = %q, want Claude Sonnet 4.5", tr.Model)
 	}
+	// The display name has spaces, which a trailer value may not. The
+	// commit-msg hook parses what was written and rejected it, so the
+	// commit itself failed.
+	parsed, err := spec.Parse(strings.TrimPrefix(tr.Format(), spec.TrailerKey+": "))
+	if err != nil || parsed.Model != "Claude-Sonnet-4.5" {
+		t.Errorf("written trailer does not parse back: %v, model %q", err, parsed.Model)
+	}
 	t.Logf("trailer: %s", tr.Format())
 }
 
@@ -171,5 +178,65 @@ func copyTree(t *testing.T, from, to string) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// T047 (SC-004): a damaged Kiro session never moves a commit from
+// undetermined to unassisted. A fully corrupt one names no write, so it
+// claims no repository and the hook still says it could not tell; a session
+// cut off part-way keeps whatever it recorded before the cut.
+func TestKiroDamagedSessionNeverUnassisted(t *testing.T) {
+	fixture := filepath.Join("..", "..", "internal", "adapter", "kiro", "testdata", "survey-1214")
+	for _, c := range []struct {
+		name   string
+		damage func(string) string
+		want   spec.Status
+	}{
+		{"corrupt", func(string) string { return "\x00\xff{{{ not json\n" }, spec.StatusUndetermined},
+		{"truncated", func(s string) string { return s[:len(s)*2/3] }, spec.StatusAssisted},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("WHODUNIT_HOME", t.TempDir())
+			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+			t.Setenv("WHODUNIT_CODEX_PATH", filepath.Join(t.TempDir(), "none"))
+			t.Setenv("WHODUNIT_AGY_PATH", filepath.Join(t.TempDir(), "none"))
+
+			repo := t.TempDir()
+			realRepo, err := filepath.EvalSymlinks(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			copyTree(t, filepath.Join(fixture, "base"), realRepo)
+			git(t, repo, "init", "-q")
+			git(t, repo, "add", "-A")
+			git(t, repo, "commit", "-q", "-m", "base")
+			diff, err := filepath.Abs(filepath.Join(fixture, "staged.diff"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			git(t, repo, "apply", "--index", diff)
+
+			replayKiroStore(t, fixture, realRepo)
+			sessions, _ := filepath.Glob(filepath.Join(os.Getenv("WHODUNIT_KIRO_PATH"), "*", "*", "messages.jsonl"))
+			for _, p := range sessions {
+				b, err := os.ReadFile(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(c.damage(string(b))), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			wd, _ := os.Getwd()
+			defer os.Chdir(wd)
+			if err := os.Chdir(repo); err != nil {
+				t.Fatal(err)
+			}
+			tr := determineTrailer("")
+			if tr.Status != c.want {
+				t.Errorf("trailer = %s, want status=%s", tr.Format(), c.want)
+			}
+		})
 	}
 }
