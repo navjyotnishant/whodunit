@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Kiro is attributed.** whodunit now reads the Kiro app's sessions and Kiro CLI's, both its default engine and `--v2`, from `~/.kiro/sessions/` (override with `WHODUNIT_KIRO_PATH`). A commit whose lines Kiro wrote now comes out `assisted` and `intersected` with `agent=kiro`, where before it was stamped `unassisted` or `undetermined`. Rejected, failed, reverted and restored edits count no lines, a session resumed from `--v2` into the app is counted once, and an edit a person changed during Kiro's review is marked human-changed. On by default. (WHO-223)
 - **Kiro credits.** Kiro bills in credits, not tokens. Sessions now carry a `credits` column in the journal and in the lake (`whodunit_sessions.credits`), never added to token counts, and the cost dashboards gain a "Kiro credits" panel. Existing databases gain the column on upgrade. (WHO-223)
 
+## [0.9.3] - 2026-12-15
+
+### Fixed
+
+- **Codex commits on Windows are attributed instead of stamped `unmatched`.** Codex writes file paths with a lowercase drive letter (`d:/repo/…`) while the commit hook sees the repository as `D:\repo`. The two were compared exactly, so no Codex edit matched a committed file, and a commit Codex wrote was labelled `status=unmatched`. The drive letter is now compared without case; the rest of the path still is. (WHO-224)
+- **`dun status` rejects arguments it does not take.** `dun status full` used to run as plain `dun status` and drop the extra word silently. It now fails with an error. (WHO-224)
+
 ## [0.9.2] - 2026-12-14
 
 ### Fixed
@@ -327,7 +334,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
-[Unreleased]: https://github.com/navjyotnishant/whodunit/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/navjyotnishant/whodunit/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/navjyotnishant/whodunit/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/navjyotnishant/whodunit/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/navjyotnishant/whodunit/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/navjyotnishant/whodunit/compare/v0.8.1...v0.9.0
