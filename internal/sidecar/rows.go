@@ -132,6 +132,9 @@ type SessionRow struct {
 	// How many times the session's context was compacted (NAV-106). nil
 	// for agy, which does not report it.
 	Compactions *int64
+
+	// Kiro credits for the session (WHO-223). nil for every other agent.
+	Credits *float64
 }
 
 // BaselineRow is one row of whodunit_baselines (NAV-107).
@@ -349,7 +352,7 @@ func SessionRowsFrom(sessions []journal.Session, repoID, contributor string, syn
 			ReasoningTokens: s.ReasoningTokens, DurationMS: s.DurationMS,
 			TimeToFirstTokenMS: s.TimeToFirstTokenMS,
 			Effort:             s.Effort, PermissionMode: s.PermissionMode, Model: s.Model,
-			Compactions: s.Compactions,
+			Compactions: s.Compactions, Credits: s.Credits,
 		})
 	}
 	return rows

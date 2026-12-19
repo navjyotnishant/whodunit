@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -70,6 +71,7 @@ func TestNewMeasurementColumnsAreNullable(t *testing.T) {
 		"cache_read_tokens": true, "cache_write_tokens": true,
 		"reasoning_tokens": true, "duration_ms": true, "time_to_first_token_ms": true,
 		"effort": true, "permission_mode": true,
+		"credits": true,
 	}
 
 	for _, stmt := range migrations {
@@ -207,4 +209,49 @@ func tableBlock(schema, table string) (string, bool) {
 		return rest[:j], true
 	}
 	return rest, true
+}
+
+// WHO-223. Kiro's credits are a measure of their own: they round-trip, a
+// later read that carries none does not erase them (the COALESCE upsert),
+// and an agent that never reports them reads back nil, not zero.
+func TestSessionCreditsColumn(t *testing.T) {
+	dataDir := t.TempDir()
+	w, err := NewWriter(dataDir, testRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+
+	now := time.Now().UTC().Truncate(time.Second)
+	credits := 0.11
+	kiro := sampleSession("kiro-1", now)
+	kiro.Agent, kiro.Credits = "kiro", &credits
+	if err := w.UpsertSession(kiro); err != nil {
+		t.Fatal(err)
+	}
+	reread := kiro
+	reread.Credits, reread.ToolCalls = nil, 30
+	if err := w.UpsertSession(reread); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.UpsertSession(sampleSession("claude-1", now)); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ReadSessions(dataDir, testRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range got {
+		switch s.Session {
+		case "kiro-1":
+			if s.Credits == nil || *s.Credits != 0.11 {
+				t.Errorf("kiro credits = %v, want 0.11 kept through a re-read without them", s.Credits)
+			}
+		case "claude-1":
+			if s.Credits != nil {
+				t.Errorf("claude-code credits = %v, want nil", *s.Credits)
+			}
+		}
+	}
 }

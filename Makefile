@@ -21,9 +21,11 @@ check: lint compat test race perf bench dashboards
 	@echo "all checks passed"
 
 # Formatting, as a check rather than a rewrite: `make check` must not
-# modify the tree.
+# modify the tree. testdata is skipped: it holds files an agent wrote, kept
+# byte for byte because their content is the evidence (Kiro snapshots carry
+# a hash of it).
 fmt:
-	@unformatted="$$(gofmt -l .)"; \
+	@unformatted="$$(find . -name '*.go' -not -path '*/testdata/*' -not -path './.git/*' | xargs gofmt -l)"; \
 	if [ -n "$$unformatted" ]; then \
 		echo "gofmt needed for:"; echo "$$unformatted"; exit 1; \
 	fi

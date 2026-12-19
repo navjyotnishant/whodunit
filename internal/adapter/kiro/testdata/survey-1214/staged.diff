@@ -1,0 +1,27 @@
+diff --git a/README.md b/README.md
+index 38c9be3..14bd648 100644
+--- a/README.md
++++ b/README.md
+@@ -30,3 +30,5 @@ DevLake-compatible tables, so the open metric registry runs unchanged. See ADRs
+ - `api/` Go API, ingest and connectors
+ - `collector/` `dun-pro`
+ - `proto/` published wire schema
++
++<!-- kiro fixture -->
+\ No newline at end of file
+diff --git a/api/internal/kirofixture/greet.go b/api/internal/kirofixture/greet.go
+new file mode 100644
+index 0000000..992243f
+--- /dev/null
++++ b/api/internal/kirofixture/greet.go
+@@ -0,0 +1,10 @@
++package kirofixture
++
++func Greet(name string) string {
++	return "Hello, " + name
++}
++
++func Farewell(name string) string {
++	return "Goodbye, " + name
++}
++// shell-written

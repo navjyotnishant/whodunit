@@ -24,6 +24,7 @@ import (
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/agy"
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/claudecode"
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/codex"
+	_ "github.com/navjyotnishant/whodunit/internal/adapter/kiro"
 )
 
 // fixtures maps each adapter to the transcripts in its testdata that it
@@ -33,6 +34,15 @@ var fixtures = map[string][]string{
 	"agy":         {"agy/testdata/conversation.db"},
 	"claude-code": globT("claudecode/testdata/*.jsonl"),
 	"codex":       {"codex/testdata/rollout-basic.jsonl"},
+	// Kiro reads files beside and above the transcript (session.json,
+	// snapshots, the cli/ copy of a resumed session), so its whole store is
+	// copied; see pinnedCopy.
+	"kiro": {
+		"kiro/testdata/survey-1214/store/h/sess_74f7d425-541e-4355-8f35-de0dd85a30a8/messages.jsonl",
+		"kiro/testdata/humanedit-1217/store/h/sess_1993af58-9a28-4212-9217-0cf4be4c9f56/messages.jsonl",
+		"kiro/testdata/cli-v2-resume/store/cli/1d4fd981-f400-4e4d-bdc4-bb52b876ad41.jsonl",
+		"kiro/testdata/cli-v2-resume/store/h/cli_1d4fd981-f400-4e4d-bdc4-bb52b876ad41_XesScfdh/messages.jsonl",
+	},
 }
 
 func globT(pattern string) []string {
@@ -47,9 +57,19 @@ func globT(pattern string) []string {
 var fixedTime = time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 
 // pinnedCopy copies a fixture into a temporary directory under the same file
-// name (session ids derive from it) and gives it a fixed mtime.
+// name (session ids derive from it) and gives it a fixed mtime. A fixture
+// under a ".../store/" directory brings the whole store with it, keeping its
+// layout.
 func pinnedCopy(t *testing.T, src string) string {
 	t.Helper()
+	if i := strings.Index(filepath.ToSlash(src), "/store/"); i >= 0 {
+		root := src[:i+len("/store")]
+		dst := t.TempDir()
+		if err := os.CopyFS(dst, os.DirFS(root)); err != nil {
+			t.Fatal(err)
+		}
+		return filepath.Join(dst, src[i+len("/store/"):])
+	}
 	data, err := os.ReadFile(src)
 	if err != nil {
 		t.Fatal(err)

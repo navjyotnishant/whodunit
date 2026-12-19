@@ -423,3 +423,34 @@ func deref(v reflect.Value) any {
 	}
 	return v.Interface()
 }
+
+// WHO-223. Kiro's credits reach the lake in their own column, and agents
+// that report tokens leave it NULL rather than 0.
+func TestCreditsSurviveTheSync(t *testing.T) {
+	db := openDB(t)
+	store := &Store{DB: db}
+	if err := EnsureSchema(store); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	credits := 0.11
+	rows := SessionRowsFrom([]journal.Session{
+		{Session: "kiro-1", Agent: "kiro", FirstSeen: now, LastSeen: now, Credits: &credits},
+		{Session: "claude-1", Agent: "claude-code", FirstSeen: now, LastSeen: now, InputTokens: i64(10)},
+	}, "repo-1", "dev@example.com", now)
+	if _, err := Write(store, Payload{Repo: RepoRow{RepoID: "repo-1", SyncedAt: now}, Sessions: rows}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]sql.NullFloat64{
+		"kiro-1":   {Float64: 0.11, Valid: true},
+		"claude-1": {},
+	} {
+		var got sql.NullFloat64
+		if err := db.QueryRow(`SELECT credits FROM whodunit_sessions WHERE session = ?`, id).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("%s credits = %+v, want %+v", id, got, want)
+		}
+	}
+}

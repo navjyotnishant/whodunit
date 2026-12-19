@@ -1097,13 +1097,77 @@
       }
     },
     {
+      "type": "row",
+      "title": "Kiro — usage in credits, not tokens",
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 1
+      },
+      "id": 21,
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 22,
+      "title": "Kiro credits",
+      "type": "stat",
+      "datasource": "${DS_WHODUNIT}",
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 40
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT ROUND(SUM(s.credits), 2) AS v\nFROM whodunit_sessions s\nLEFT JOIN whodunit_identities wi ON wi.alias = s.contributor\nWHERE s.first_seen BETWEEN $__unixEpochFrom() * 1000000000 AND $__unixEpochTo() * 1000000000\n  AND  s.credits IS NOT NULL AND ('${contributor:raw}' = '__all__' OR COALESCE(wi.canonical, s.contributor) = '${contributor:raw}')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "noValue": "no Kiro session reported credits",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "description": "Kiro reports usage in **credits**, not tokens: the sum of what each Kiro app turn reported (`usage_summary`). Kept in its own column and never added to the token tiles above, because a credit is not a token and the two cannot be summed.\n\nEmpty for every other agent, and for Kiro CLI `--v2` sessions, which record no usage at all.",
+      "options": {
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
       "type": "text",
       "title": "",
       "gridPos": {
         "h": 3,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 44
       },
       "id": 20,
       "options": {

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Kiro is attributed.** whodunit now reads the Kiro app's sessions and Kiro CLI's, both its default engine and `--v2`, from `~/.kiro/sessions/` (override with `WHODUNIT_KIRO_PATH`). A commit whose lines Kiro wrote now comes out `assisted` and `intersected` with `agent=kiro`, where before it was stamped `unassisted` or `undetermined`. Rejected, failed, reverted and restored edits count no lines, a session resumed from `--v2` into the app is counted once, and an edit a person changed during Kiro's review is marked human-changed. On by default. (WHO-223)
+- **Kiro credits.** Kiro bills in credits, not tokens. Sessions now carry a `credits` column in the journal and in the lake (`whodunit_sessions.credits`), never added to token counts, and the cost dashboards gain a "Kiro credits" panel. Existing databases gain the column on upgrade. (WHO-223)
+
 ## [0.9.3] - 2026-12-15
 
 ### Fixed
@@ -329,7 +334,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
-[Unreleased]: https://github.com/navjyotnishant/whodunit/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/navjyotnishant/whodunit/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/navjyotnishant/whodunit/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/navjyotnishant/whodunit/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/navjyotnishant/whodunit/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/navjyotnishant/whodunit/compare/v0.8.1...v0.9.0

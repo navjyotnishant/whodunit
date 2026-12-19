@@ -13,6 +13,7 @@ import (
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/claudedesktop"
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/codex"
 	_ "github.com/navjyotnishant/whodunit/internal/adapter/desktopcommander"
+	_ "github.com/navjyotnishant/whodunit/internal/adapter/kiro"
 	"github.com/navjyotnishant/whodunit/internal/journal"
 	"github.com/spf13/cobra"
 )
