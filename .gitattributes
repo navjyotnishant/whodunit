@@ -1,0 +1,2 @@
+# Kiro fixtures hold recorded diffs and SHA-256-hashed snapshots: keep LF on every OS.
+internal/adapter/kiro/testdata/** -text
